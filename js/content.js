@@ -1,0 +1,220 @@
+// Game content, checked against the Science Centre textbook (teacher's edition):
+// Unit 3 Observing living things, Unit 9 Common acids and alkalis, Unit 14 Light.
+var SJ = (typeof SJ !== 'undefined') ? SJ : {};
+
+// Stage 1: living / non-living things.
+// L(emoji, English, 简体, 繁體) = living thing; N(...) = non-living thing.
+function L(e, en, zhs, zht) { return { e: e, alive: true, en: en, zhs: zhs, zht: zht }; }
+function N(e, en, zhs, zht) { return { e: e, alive: false, en: en, zhs: zhs, zht: zht }; }
+SJ.LIVING = [
+  // Mammals
+  L('🐘', 'Elephant', '大象', '大象'),     L('🦁', 'Lion', '狮子', '獅子'),
+  L('🐯', 'Tiger', '老虎', '老虎'),        L('🐼', 'Panda', '熊猫', '熊貓'),
+  L('🐨', 'Koala', '树熊', '樹熊'),        L('🦒', 'Giraffe', '长颈鹿', '長頸鹿'),
+  L('🦓', 'Zebra', '斑马', '斑馬'),        L('🦘', 'Kangaroo', '袋鼠', '袋鼠'),
+  L('🐒', 'Monkey', '猴子', '猴子'),       L('🐶', 'Dog', '狗', '狗'),
+  L('🐱', 'Cat', '猫', '貓'),              L('🐰', 'Rabbit', '兔子', '兔子'),
+  L('🐹', 'Hamster', '仓鼠', '倉鼠'),      L('🐄', 'Cow', '牛', '牛'),
+  L('🐷', 'Pig', '猪', '豬'),              L('🐑', 'Sheep', '绵羊', '綿羊'),
+  L('🐴', 'Horse', '马', '馬'),            L('🦇', 'Bat', '蝙蝠', '蝙蝠'),
+  L('🐬', 'Dolphin', '海豚', '海豚'),      L('🐳', 'Whale', '鲸鱼', '鯨魚'),
+  L('🧒', 'Child', '小朋友', '小朋友'),
+  // Birds
+  L('🐦', 'Bird', '鸟', '雀鳥'),           L('🐔', 'Chicken', '鸡', '雞'),
+  L('🐧', 'Penguin', '企鹅', '企鵝'),      L('🦉', 'Owl', '猫头鹰', '貓頭鷹'),
+  L('🦆', 'Duck', '鸭', '鴨'),             L('🦜', 'Parrot', '鹦鹉', '鸚鵡'),
+  // Reptiles, amphibians, fish
+  L('🐢', 'Turtle', '乌龟', '烏龜'),       L('🐍', 'Snake', '蛇', '蛇'),
+  L('🦎', 'Lizard', '蜥蜴', '蜥蜴'),       L('🐊', 'Crocodile', '鳄鱼', '鱷魚'),
+  L('🐸', 'Frog', '青蛙', '青蛙'),         L('🐟', 'Fish', '鱼', '魚'),
+  L('🦈', 'Shark', '鲨鱼', '鯊魚'),        L('🐡', 'Pufferfish', '河豚', '河豚'),
+  // Invertebrates
+  L('🐙', 'Octopus', '八爪鱼', '八爪魚'),  L('🦀', 'Crab', '螃蟹', '螃蟹'),
+  L('🦐', 'Shrimp', '虾', '蝦'),           L('🐌', 'Snail', '蜗牛', '蝸牛'),
+  L('🐝', 'Bee', '蜜蜂', '蜜蜂'),          L('🐞', 'Ladybird', '瓢虫', '瓢蟲'),
+  L('🐜', 'Ant', '蚂蚁', '螞蟻'),          L('🦋', 'Butterfly', '蝴蝶', '蝴蝶'),
+  L('🕷️', 'Spider', '蜘蛛', '蜘蛛'),
+  // Plants, fungi, microorganisms
+  L('🌳', 'Tree', '树', '樹'),             L('🌲', 'Pine tree', '松树', '松樹'),
+  L('🌴', 'Palm tree', '棕榈树', '棕櫚樹'), L('🌵', 'Cactus', '仙人掌', '仙人掌'),
+  L('🌻', 'Sunflower', '向日葵', '向日葵'), L('🌹', 'Rose', '玫瑰', '玫瑰'),
+  L('🌷', 'Tulip', '郁金香', '鬱金香'),    L('🍀', 'Clover', '幸运草', '幸運草'),
+  L('🌾', 'Rice plant', '稻', '稻'),       L('🍄', 'Mushroom', '蘑菇', '蘑菇'),
+  L('🦠', 'Bacteria', '细菌', '細菌'),
+
+  N('🤖', 'Robot', '机械人', '機械人'),    N('🔥', 'Fire', '火', '火'),
+  N('🚗', 'Car', '汽车', '汽車'),          N('☁️', 'Cloud', '云', '雲'),
+  N('⚽', 'Ball', '足球', '足球'),         N('🧸', 'Teddy bear', '玩具熊', '玩具熊'),
+  N('📱', 'Phone', '手机', '手機'),        N('💎', 'Diamond', '钻石', '鑽石'),
+  N('☀️', 'Sun', '太阳', '太陽'),          N('🌙', 'Moon', '月亮', '月亮'),
+  N('⭐', 'Star', '星星', '星星'),         N('⚡', 'Lightning', '闪电', '閃電'),
+  N('🌈', 'Rainbow', '彩虹', '彩虹'),      N('❄️', 'Snowflake', '雪花', '雪花'),
+  N('💧', 'Water drop', '水滴', '水滴'),   N('🧊', 'Ice', '冰', '冰'),
+  N('🎈', 'Balloon', '气球', '氣球'),      N('🚀', 'Rocket', '火箭', '火箭'),
+  N('✈️', 'Aeroplane', '飞机', '飛機'),    N('🚲', 'Bicycle', '单车', '單車'),
+  N('💻', 'Computer', '电脑', '電腦'),     N('⏰', 'Clock', '闹钟', '鬧鐘'),
+  N('🎸', 'Guitar', '结他', '結他'),       N('🌋', 'Volcano', '火山', '火山'),
+  N('🎮', 'Game controller', '游戏手柄', '遊戲手掣'), N('🪨', 'Rock', '石头', '石頭')
+];
+
+// Stage 2: acids (pH < 7) and alkalis (pH > 7). No neutral items.
+// e = emoji (only where the emoji really matches the item).
+// pic = [shape, colour, corrosive?] for items with no matching emoji: drawn as a labelled container.
+// Shapes: bottle, spray, jug, box, carton, jar, cup, pills, tube, flask, battery,
+//         coil, foil, nail, bar, can, lead, eraser, glass (see SJ.drawPic in stages.js).
+// Every item appears at most ONCE per round. Sources: textbook Unit 9 (common acids/alkalis, pH table).
+SJ.ACIDBASE = [
+  // Acids
+  { e: '🍋', ph: 2,  en: 'Lemon',           zhs: '柠檬',       zht: '檸檬' },
+  { pic: ['bottle', '#8b4513'], ph: 3,  en: 'Vinegar',         zhs: '醋',         zht: '醋' },
+  { e: '🥤', ph: 3,  en: 'Soft drink',      zhs: '汽水',       zht: '汽水' },
+  { pic: ['carton', '#e63946'], ph: 4,  en: 'Tomato juice',    zhs: '番茄汁',     zht: '番茄汁' },
+  { e: '🍊', ph: 3,  en: 'Orange',          zhs: '橙',         zht: '橙' },
+  { e: '🍎', ph: 3,  en: 'Apple',           zhs: '苹果',       zht: '蘋果' },
+  { e: '🍇', ph: 3,  en: 'Grapes',          zhs: '葡萄',       zht: '葡萄' },
+  { e: '🍓', ph: 3,  en: 'Strawberry',      zhs: '草莓',       zht: '士多啤梨' },
+  { e: '🍍', ph: 4,  en: 'Pineapple',       zhs: '菠萝',       zht: '菠蘿' },
+  { e: '🥝', ph: 3,  en: 'Kiwi fruit',      zhs: '奇异果',     zht: '奇異果' },
+  { e: '🍒', ph: 4,  en: 'Cherry',          zhs: '樱桃',       zht: '車厘子' },
+  { pic: ['jar', '#6a994e'], ph: 3,  en: 'Pickled cucumber', zhs: '腌青瓜',    zht: '醃青瓜' },
+  { e: '☕', ph: 5,  en: 'Black coffee',    zhs: '黑咖啡',     zht: '黑咖啡' },
+  { pic: ['cup', '#f1faee'], ph: 4,  en: 'Yoghurt',         zhs: '乳酪',       zht: '乳酪' },
+  { e: '🌧️', ph: 4,  en: 'Acid rain',       zhs: '酸雨',       zht: '酸雨' },
+  { pic: ['bottle', '#48cae4', true], ph: 1,  en: 'Toilet cleaner',  zhs: '厕所清洁剂', zht: '廁所清潔劑' },
+  { pic: ['pills', '#ffffff'], ph: 3,  en: 'Aspirin',         zhs: '阿士匹灵',   zht: '阿士匹靈' },
+  { pic: ['battery', '#495057', true], ph: 0,  en: 'Car battery acid', zhs: '汽车电池酸液', zht: '汽車電池酸液' },
+  // Alkalis
+  { e: '🧼', ph: 10, en: 'Soap',            zhs: '肥皂',       zht: '肥皂' },
+  { pic: ['tube', '#4cc9f0'], ph: 8,  en: 'Toothpaste',      zhs: '牙膏',       zht: '牙膏' },
+  { pic: ['box', '#ff9f1c'], ph: 10, en: 'Baking soda',     zhs: '梳打粉',     zht: '梳打粉' },
+  { pic: ['spray', '#4895ef'], ph: 11, en: 'Glass cleaner',   zhs: '玻璃清洁剂', zht: '玻璃清潔劑' },
+  { pic: ['spray', '#80ed99'], ph: 11, en: 'Kitchen cleaner', zhs: '厨房清洁剂', zht: '廚房清潔劑' },
+  { pic: ['bottle', '#7209b7', true], ph: 13, en: 'Drain cleaner',   zhs: '通渠剂',     zht: '通渠劑' },
+  { e: '🔋', ph: 12, en: 'Alkaline battery', zhs: '碱性电池',  zht: '鹼性電池' },
+  { pic: ['flask', '#e9ecef'], ph: 12, en: 'Limewater',       zhs: '石灰水',     zht: '石灰水' },
+  { pic: ['flask', '#caf0f8', true], ph: 11, en: 'Ammonia solution', zhs: '氨溶液',    zht: '氨溶液' },
+  { pic: ['flask', '#dee2e6', true], ph: 14, en: 'Sodium hydroxide', zhs: '氢氧化钠',  zht: '氫氧化鈉' },
+  { e: '💊', ph: 9,  en: 'Antacid',         zhs: '胃药',       zht: '胃藥' },
+  { pic: ['jug', '#f8f9fa', true], ph: 12, en: 'Bleach',          zhs: '漂白水',     zht: '漂白水' },
+  { pic: ['box', '#3a86ff'], ph: 10, en: 'Washing powder',  zhs: '洗衣粉',     zht: '洗衣粉' },
+  { pic: ['bottle', '#ffd166', true], ph: 12, en: 'Lye water',       zhs: '碱水',       zht: '鹼水' },
+  { e: '🥚', ph: 8,  en: 'Egg white',       zhs: '蛋白',       zht: '蛋白' },
+  { e: '🩸', ph: 7.5, en: 'Blood',          zhs: '血液',       zht: '血液' },
+  { e: '🌊', ph: 8,  en: 'Seawater',        zhs: '海水',       zht: '海水' },
+  { pic: ['spray', '#f77f00', true], ph: 13, en: 'Oven cleaner',    zhs: '焗炉清洁剂', zht: '焗爐清潔劑' }
+];
+
+// ── 導電體與絕緣體（中二）: Unit 8. c = conducts electricity. Each item appears once per round.
+// Textbook: metals (copper, aluminium, iron) are good conductors; graphite also conducts;
+// plastic, glass and wood are insulators.
+SJ.CIRCUIT_ITEMS = [
+  { pic: ['coil', '#d9822b'], c: true, en: 'Copper wire', zhs: '铜线', zht: '銅線' },
+  { pic: ['foil', '#ced4da'], c: true, en: 'Aluminium foil', zhs: '铝箔', zht: '鋁箔' },
+  { pic: ['nail', '#868e96'], c: true, en: 'Iron nail', zhs: '铁钉', zht: '鐵釘' },
+  { e: '📎', c: true, en: 'Paper clip', zhs: '万字夹', zht: '萬字夾' },
+  { e: '🔩', c: true, en: 'Steel bolt', zhs: '螺丝', zht: '螺絲' },
+  { e: '🔑', c: true, en: 'Metal key', zhs: '金属钥匙', zht: '金屬鑰匙' },
+  { e: '🪙', c: true, en: 'Coin', zhs: '硬币', zht: '硬幣' },
+  { e: '🥄', c: true, en: 'Metal spoon', zhs: '金属匙羹', zht: '金屬匙羹' },
+  { pic: ['lead', '#ffd166'], c: true, en: 'Pencil lead (graphite)', zhs: '铅笔芯（石墨）', zht: '鉛筆芯（石墨）' },
+  { pic: ['can', '#e63946'], c: true, en: 'Aluminium can', zhs: '铝罐', zht: '鋁罐' },
+  { e: '📏', c: false, en: 'Plastic ruler', zhs: '胶尺', zht: '膠尺' },
+  { pic: ['eraser', '#ffffff'], c: false, en: 'Eraser', zhs: '橡皮擦', zht: '橡皮擦' },
+  { e: '🥢', c: false, en: 'Wooden chopsticks', zhs: '木筷子', zht: '木筷子' },
+  { e: '📄', c: false, en: 'Paper', zhs: '纸', zht: '紙' },
+  { pic: ['bottle', '#a5d8ff'], c: false, en: 'Plastic bottle', zhs: '胶樽', zht: '膠樽' },
+  { e: '🧶', c: false, en: 'Wool', zhs: '毛线', zht: '毛冷' },
+  { e: '🎈', c: false, en: 'Rubber balloon', zhs: '气球', zht: '氣球' },
+  { e: '🍵', c: false, en: 'Ceramic cup', zhs: '陶瓷杯', zht: '陶瓷杯' },
+  { pic: ['glass', 'rgba(190,227,248,0.6)'], c: false, en: 'Glass', zhs: '玻璃杯', zht: '玻璃杯' }
+];
+
+// ── 磁性金屬（中三）: Unit 13. m = attracted by a magnet.
+// Textbook: NOT all metals are magnetic; common magnetic metals are iron, nickel and cobalt.
+// Deliberately NOT used (could teach the wrong answer): stainless steel, brass keys, scissors, HK coins.
+SJ.MAGNET_ITEMS = [
+  { pic: ['nail', '#868e96'], m: true, en: 'Iron nail', zhs: '铁钉', zht: '鐵釘' },
+  { e: '📎', m: true, en: 'Steel paper clip', zhs: '万字夹', zht: '萬字夾' },
+  { e: '🔩', m: true, en: 'Steel bolt', zhs: '螺丝', zht: '螺絲' },
+  { pic: ['can', '#adb5bd'], m: true, en: 'Iron food can', zhs: '铁罐', zht: '鐵罐' },
+  { e: '⛓️', m: true, en: 'Iron chain', zhs: '铁链', zht: '鐵鏈' },
+  { pic: ['bar', '#6c757d'], m: true, en: 'Iron bar', zhs: '铁枝', zht: '鐵枝' },
+  { pic: ['can', '#e63946'], m: false, en: 'Aluminium can', zhs: '铝罐', zht: '鋁罐' },
+  { pic: ['coil', '#d9822b'], m: false, en: 'Copper wire', zhs: '铜线', zht: '銅線' },
+  { pic: ['foil', '#ced4da'], m: false, en: 'Aluminium foil', zhs: '铝箔', zht: '鋁箔' },
+  { e: '💍', m: false, en: 'Gold ring', zhs: '金戒指', zht: '金戒指' },
+  { e: '🪵', m: false, en: 'Wood', zhs: '木头', zht: '木頭' },
+  { pic: ['bottle', '#a5d8ff'], m: false, en: 'Plastic bottle', zhs: '胶樽', zht: '膠樽' }
+];
+
+// ── 使用顯微鏡（中一）: Unit 4. Specimens drawn by the game (see stage_microscope.js).
+SJ.SPECIMENS = [
+  { id: 'cheek', en: 'Cheek cells', zhs: '口腔表皮细胞', zht: '口腔表皮細胞' },
+  { id: 'blood', en: 'Red blood cells', zhs: '红血细胞', zht: '紅血細胞' },
+  { id: 'plant', en: 'Plant cells (with chloroplasts)', zhs: '植物细胞（有叶绿体）', zht: '植物細胞（有葉綠體）' },
+  { id: 'nerve', en: 'Nerve cell', zhs: '神经细胞', zht: '神經細胞' },
+  { id: 'bacteria', en: 'Bacteria', zhs: '细菌', zht: '細菌' }
+];
+
+// ── 重力（中三）: Unit 11. g = gravity in game units (px/s²). Real values: Moon 1.6, Mars 3.7, Earth 9.8 N/kg.
+SJ.PLACES = [
+  { id: 'moon', g: 30, sky: '#0b0c1e', ground: '#adb5bd', en: 'Moon', zhs: '月球', zht: '月球' },
+  { id: 'mars', g: 60, sky: '#3d1408', ground: '#c1440e', en: 'Mars', zhs: '火星', zht: '火星' },
+  { id: 'earth', g: 110, sky: '#4ea8de', ground: '#52b788', en: 'Earth', zhs: '地球', zht: '地球' }
+];
+
+// Universal indicator colours, pH 0..14.
+SJ.PH_COLORS = ['#d7191c', '#e8352a', '#f15a24', '#f7931e', '#fbb03b', '#fcd34d', '#d9e021',
+  '#8cc63f', '#39b54a', '#00a99d', '#29abe2', '#0071bc', '#2e3192', '#662d91', '#4b1d6e'];
+
+// Results-screen fun facts. `stage` = the stage's key in js/stagelist.js.
+SJ.FACTS = [
+  { stage: 'stage1', en: 'Bacteria are living things. They grow and reproduce, even though they are too small to see!',
+    zhs: '细菌是生物，它们会生长和繁殖，只是小得肉眼看不见！',
+    zht: '細菌是生物，它們會生長和繁殖，只是小得肉眼看不見！' },
+  { stage: 'stage1', en: 'Fire can grow and move, but it is NOT alive. It cannot reproduce or respond like living things.',
+    zhs: '火会变大和移动，但它不是生物，因为它不能繁殖，也不会对刺激作出反应。',
+    zht: '火會變大和移動，但它不是生物，因為它不能繁殖，也不會對刺激作出反應。' },
+  { stage: 'stage2', en: 'Lemon tastes sour because it contains citric acid.',
+    zhs: '柠檬带酸味，是因为它含有柠檬酸。',
+    zht: '檸檬帶酸味，是因為它含有檸檬酸。' },
+  { stage: 'stage2', en: 'The lower the pH, the more acidic. Stomach acid has a pH of about 1.6!',
+    zhs: 'pH 值愈低，酸度愈高。胃酸的 pH 值约为 1.6！',
+    zht: 'pH 值愈低，酸度愈高。胃酸的 pH 值約為 1.6！' },
+  { stage: 'stage3', en: 'When light hits a mirror, the angle of incidence equals the angle of reflection.',
+    zhs: '光照射到镜子时，入射角等于反射角。',
+    zht: '光照射到鏡子時，入射角等於反射角。' },
+  { stage: 'stage3', en: 'Periscopes use two mirrors to let submarines see above the water.',
+    zhs: '潜望镜利用两块镜子，让潜艇看到水面上的东西。',
+    zht: '潛望鏡利用兩塊鏡子，讓潛艇看到水面上的東西。' },
+  { stage: 'water', en: 'Water boils at 100 °C and freezes into ice at 0 °C.',
+    zhs: '水在 100 °C 沸腾，在 0 °C 凝固成冰。',
+    zht: '水在 100 °C 沸騰，在 0 °C 凝固成冰。' },
+  { stage: 'water', en: 'Water on Earth can be ice, water and water vapour, all at the same time!',
+    zhs: '地球上的水可以同时以冰、水和水汽三种形态存在！',
+    zht: '地球上的水可以同時以冰、水和水汽三種形態存在！' },
+  { stage: 'scope', en: 'Cells are so tiny that we need a microscope to see them.',
+    zhs: '细胞非常细小，要用显微镜才能看见。',
+    zht: '細胞非常細小，要用顯微鏡才能看見。' },
+  { stage: 'scope', en: 'Green plant cells have chloroplasts, which animal cells do not have.',
+    zhs: '绿色植物的一些细胞含有叶绿体，动物细胞却没有。',
+    zht: '綠色植物的一些細胞含有葉綠體，動物細胞卻沒有。' },
+  { stage: 'circuit', en: 'Electric wires are made of copper because copper is a good conductor.',
+    zhs: '电线用铜制造，因为铜是良好的导电体。',
+    zht: '電線用銅製造，因為銅是良好的導電體。' },
+  { stage: 'circuit', en: 'Graphite (pencil lead) is not a metal, but it can still conduct electricity!',
+    zhs: '石墨（铅笔芯）不是金属，但也能导电！',
+    zht: '石墨（鉛筆芯）不是金屬，但也能導電！' },
+  { stage: 'magnet', en: 'Not all metals are magnetic! Common magnetic metals are iron, nickel and cobalt.',
+    zhs: '不是所有金属都会被磁铁吸引！常见的磁性金属有铁、镍和钴。',
+    zht: '不是所有金屬都會被磁鐵吸引！常見的磁性金屬有鐵、鎳和鈷。' },
+  { stage: 'magnet', en: 'Recycling plants use big magnets to separate iron cans from aluminium cans.',
+    zhs: '回收厂会用大磁铁把铁罐和铝罐分开。',
+    zht: '回收廠會用大磁鐵把鐵罐和鋁罐分開。' },
+  { stage: 'rocket', en: "The Moon's gravity is only about 1/6 of Earth's, so astronauts can jump very high there!",
+    zhs: '月球的重力只有地球的约六分之一，所以太空人在月球上可以跳得很高！',
+    zht: '月球的重力只有地球的約六分之一，所以太空人在月球上可以跳得很高！' },
+  { stage: 'rocket', en: 'Gravity keeps the Moon moving around the Earth.',
+    zhs: '重力使月球围绕地球转动。',
+    zht: '重力使月球圍繞地球轉動。' }
+];
