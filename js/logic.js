@@ -65,6 +65,27 @@ var SJ = (typeof SJ !== 'undefined') ? SJ : {};
     return 1;
   };
 
+  // Sound effect hook. js/sound.js replaces this in the browser; in tests it does nothing.
+  SJ.sfx = SJ.sfx || function () {};
+
+  // Rank letter from a stage score; th = [score for B, score for A, score for S].
+  SJ.rank = function (score, th) {
+    if (score >= th[2]) return 'S';
+    if (score >= th[1]) return 'A';
+    if (score >= th[0]) return 'B';
+    return 'C';
+  };
+
+  // Today's top-5 list (scores only, highest first). Returns { list, place } where place is 1-5, or 0 if not in it.
+  SJ.addTop = function (list, score) {
+    var out = (list || []).slice(0, 5), place = 0;
+    for (var i = 0; i <= out.length; i++) {
+      if (i === out.length || score > out[i]) { out.splice(i, 0, score); place = i + 1; break; }
+    }
+    out = out.slice(0, 5);
+    return { list: out, place: place <= 5 ? place : 0 };
+  };
+
   SJ.t = function (lang, key) {
     var T = SJ.T || {};
     var v = T[lang] && T[lang][key];

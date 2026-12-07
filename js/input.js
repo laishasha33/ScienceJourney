@@ -9,7 +9,7 @@ SJ.Input = (function () {
   var DEAD = 0.3, DIR = 0.6;
 
   function blank() {
-    return { x: 0, y: 0, a: false, start: false, l: false, r: false, u: false, d: false };
+    return { x: 0, y: 0, a: false, h: false, start: false, l: false, r: false, u: false, d: false };
   }
 
   window.addEventListener('keydown', function (e) {
@@ -19,15 +19,16 @@ SJ.Input = (function () {
   window.addEventListener('keyup', function (e) { keys[e.code] = false; });
   window.addEventListener('blur', function () { keys = {}; });
 
-  var P1KEYS = { l: ['KeyA'], r: ['KeyD'], u: ['KeyW'], d: ['KeyS'], a: ['Space'] };
-  var P2KEYS = { l: ['ArrowLeft'], r: ['ArrowRight'], u: ['ArrowUp'], d: ['ArrowDown'], a: ['Enter', 'NumpadEnter'] };
+  // h = hint (keyboard H; on a controller the Y or X button)
+  var P1KEYS = { l: ['KeyA'], r: ['KeyD'], u: ['KeyW'], d: ['KeyS'], a: ['Space'], h: ['KeyH'] };
+  var P2KEYS = { l: ['ArrowLeft'], r: ['ArrowRight'], u: ['ArrowUp'], d: ['ArrowDown'], a: ['Enter', 'NumpadEnter'], h: ['KeyH'] };
 
   function anyKey(list) { for (var i = 0; i < list.length; i++) if (keys[list[i]] || latched[list[i]]) return true; return false; }
 
   function keyState(map) {
     var s = blank();
     s.l = anyKey(map.l); s.r = anyKey(map.r); s.u = anyKey(map.u); s.d = anyKey(map.d);
-    s.a = anyKey(map.a);
+    s.a = anyKey(map.a); s.h = anyKey(map.h);
     s.x = (s.r ? 1 : 0) - (s.l ? 1 : 0);
     s.y = (s.d ? 1 : 0) - (s.u ? 1 : 0);
     return s;
@@ -37,7 +38,7 @@ SJ.Input = (function () {
     return {
       x: Math.abs(a.x) >= Math.abs(b.x) ? a.x : b.x,
       y: Math.abs(a.y) >= Math.abs(b.y) ? a.y : b.y,
-      a: a.a || b.a, start: a.start || b.start,
+      a: a.a || b.a, h: a.h || b.h, start: a.start || b.start,
       l: a.l || b.l, r: a.r || b.r, u: a.u || b.u, d: a.d || b.d
     };
   }
@@ -53,6 +54,7 @@ SJ.Input = (function () {
     if (b(12)) ay = -1; if (b(13)) ay = 1;
     s.x = ax; s.y = ay;
     s.a = b(0) || b(1);          // bottom or right face button
+    s.h = b(2) || b(3);          // left or top face button (X / Y): hint
     s.start = b(9);              // Start / Options / +
     s.l = ax < -DIR; s.r = ax > DIR; s.u = ay < -DIR; s.d = ay > DIR;
     return s;
@@ -82,6 +84,7 @@ SJ.Input = (function () {
     return {
       x: c.x, y: c.y, aHeld: c.a,
       aPressed: c.a && !p.a,
+      hintPressed: c.h && !p.h,
       startPressed: c.start && !p.start,
       left: c.l && !p.l, right: c.r && !p.r, up: c.u && !p.u, down: c.d && !p.d
     };

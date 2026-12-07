@@ -2,17 +2,17 @@
 // Land a rocket gently on the pad: hold A to fire the engine (slows the fall), ←→ to line up.
 // The places take turns: Moon (weak gravity) -> Mars -> Earth (strong gravity) -> Moon ...
 // Safe landing +20. Too fast or off the pad: no points lost; 1 s pause, a tip, then try the same place again.
-// Made forgiving on purpose: unlimited fuel, a wide pad, a generous safe speed.
+// Secondary level: pad 140 wide, safe speed 100; a very soft landing (speed 50 or less) is PERFECT, +30.
 (function (SJ) {
-  var GROUND = 790, HALF_H = 40, START_Y = 190, THRUST = 210, SIDE = 210;
-  var PAD_W = 170, SAFE = 120, FREEZE = 1.0, LANDED = 0.9;
+  var GROUND = 790, HALF_H = 40, START_Y = 300, CEILING = 260, THRUST = 210, SIDE = 210;
+  var PAD_W = 140, SAFE = 100, PERFECT = 50, FREEZE = 1.0, LANDED = 0.9;
 
   SJ.makeRocket = function (seed, n, lang, duration) {
     var r = SJ.rng(seed ^ 0x40c4e7);
     function newPad() { return 140 + r() * 520; }
     var P = [];
     for (var i = 0; i < n; i++) P.push({ place: 0, x: 400, y: START_Y, vy: 50, padX: 0, thrust: false,
-                                         phase: 'fly', timer: 0, reveal: null, score: 0, pop: new SJ.Popups() });
+                                         phase: 'fly', timer: 0, reveal: null, score: 0, streak: 0, wrongRow: 0, pop: new SJ.Popups() });
     P.forEach(function (p) { p.padX = newPad(); });
     var st = { elapsed: 0, duration: duration || 45, players: P };
     st.done = function () { return false; };
@@ -37,17 +37,24 @@
         p.thrust = !!inp.aHeld;
         p.vy += (place.g - (p.thrust ? THRUST : 0)) * dt;           // gravity pulls down, the engine pushes up
         p.vy = Math.max(-160, p.vy);
-        p.y = Math.max(130, p.y + p.vy * dt);
+        p.y = Math.max(CEILING, p.y + p.vy * dt);
+        if (p.y === CEILING && p.vy < 0) p.vy = 0;
         p.x = Math.max(60, Math.min(740, p.x + inp.x * SIDE * dt));
         if (p.y + HALF_H >= GROUND) {
           p.y = GROUND - HALF_H;
           var onPad = Math.abs(p.x - p.padX) <= PAD_W / 2, slow = p.vy <= SAFE;
           if (onPad && slow) {
-            p.score += 20; p.phase = 'landed'; p.timer = LANDED;
-            p.pop.add('+20 ' + SJ.t(lang, 'landed'), p.x, GROUND - 140, '#7CFC7C', 38);
+            var perfect = p.vy <= PERFECT;
+            p.streak++; p.wrongRow = 0;
+            var pts = (perfect ? 30 : 20) + SJ.comboBonus(p.streak);
+            p.score += pts; p.phase = 'landed'; p.timer = LANDED;
+            p.pop.add('+' + pts + ' ' + SJ.t(lang, perfect ? 'perfectLand' : 'landed'), p.x, GROUND - 140, '#a3ff4f', 38);
+            SJ.sfx(perfect ? 'perfect' : 'ok', p.streak);
           } else {
+            p.streak = 0; p.wrongRow++;
             p.phase = 'crash'; p.timer = FREEZE;
             p.reveal = { text: SJ.t(lang, slow ? 'offPad' : 'tooFast'), t: FREEZE };
+            SJ.sfx('bad');
           }
           p.vy = 0;
         }
@@ -94,8 +101,10 @@
       var v = Math.max(0, p.vy), frac = Math.min(1, v / (SAFE * 2.5));
       ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(740, 260, 34, 400);
       ctx.fillStyle = 'rgba(81,207,102,0.5)'; ctx.fillRect(740, 660 - 400 * (SAFE / (SAFE * 2.5)), 34, 400 * (SAFE / (SAFE * 2.5)));
-      ctx.fillStyle = v <= SAFE ? '#51cf66' : '#ff6b6b'; ctx.fillRect(744, 656 - 392 * frac, 26, 392 * frac);
-      SJ.text(ctx, SJ.t(lang, 'speed'), 757, 240, 20, '#fff');
+      ctx.fillStyle = 'rgba(255,216,74,0.55)'; ctx.fillRect(740, 660 - 400 * (PERFECT / (SAFE * 2.5)), 34, 400 * (PERFECT / (SAFE * 2.5)));   // perfect band
+      ctx.fillStyle = v <= PERFECT ? '#ffd84a' : (v <= SAFE ? '#51cf66' : '#ff6b6b'); ctx.fillRect(748, 656 - 392 * frac, 18, 392 * frac);
+      SJ.text(ctx, SJ.t(lang, 'speed'), 757, 214, 20, '#fff');
+      SJ.text(ctx, String(Math.round(v)), 757, 242, 24, v <= PERFECT ? '#ffd84a' : (v <= SAFE ? '#51cf66' : '#ff6b6b'), 'center', '800');
       // gravity arrow under the rocket
       if (p.phase === 'fly') {
         var len = 20 + place.g * 0.6;
@@ -106,8 +115,6 @@
       }
       if (p.phase === 'crash') SJ.emoji(ctx, '💥', p.x, p.y, 110);
       else drawRocket(ctx, p.x, p.y, p.thrust && p.phase === 'fly');
-      ctx.font = '500 22px ' + SJ.FONT;
-      SJ.wrap(ctx, SJ.t(lang, 'hintRocket'), 720).forEach(function (ln, k) { SJ.text(ctx, ln, 400, 222 + k * 26, 20, '#ffd166', 'center', '500'); });
       if (p.reveal) {
         ctx.fillStyle = 'rgba(201,42,42,0.93)'; ctx.fillRect(80, 400, SJ.VW - 160, 90);
         SJ.fitText(ctx, p.reveal.text, 400, 445, SJ.VW - 200, 38, '#fff');

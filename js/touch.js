@@ -1,7 +1,7 @@
 // On-screen touch buttons for iPads / tablets.
 // They appear automatically on a touch screen WITHOUT a game controller, and hide as soon as a controller
 // is connected, so the controller version is unchanged. Add ?touch=1 to the address to force them on.
-// Each button presses the same key a keyboard would: ◀▶▲▼ = arrow keys, A = Enter, ⌂ = Esc (back to menu).
+// Each button presses the same key a keyboard would: ◀▶▲▼ = arrow keys, A = Enter, 💡 = H (hint), ⌂ = Esc (menu).
 var SJ = (typeof SJ !== 'undefined') ? SJ : {};
 SJ.Touch = (function () {
   var forced = /[?&]touch=1/.test(location.search);
@@ -16,6 +16,7 @@ SJ.Touch = (function () {
       '<button data-key="ArrowDown" class="t-down">▼</button>' +
     '</div>' +
     '<button data-key="Enter" class="t-a">A</button>' +
+    '<button data-key="KeyH" class="t-hint">💡</button>' +
     '<button data-key="Escape" class="t-home">⌂</button>';
   document.body.appendChild(root);
 

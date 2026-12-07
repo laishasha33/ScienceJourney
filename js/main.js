@@ -1,27 +1,27 @@
-// Game flow: menu (pick a stage) -> intro -> play -> results -> menu. One player.
+// Game flow: menu (pick a stage) -> intro (goal, controls, 3-2-1) -> play -> results -> menu. One player.
+// Look: dark science-lab theme (js/ui.js). Sound: js/sound.js. Hint button: Y / X on a pad, H on keyboard, 💡 on touch.
 (function () {
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d');
   var W = 0, H = 0;
+  var UI = SJ.UI, C = UI.C;
   var LANGS = ['zht', 'en', 'zhs'];          // button order; 繁體中文 (first) is the default
   var LANG_LABEL = { en: 'English', zhs: '简体中文', zht: '繁體中文' };
   var RESULTS_TIME = 15;                      // seconds before results return to the menu
-  var COLS = 4;                               // stage cards per row in the menu
+  var INTRO_TIME = 7;                         // goal + controls, then 3-2-1 (A skips to the countdown)
+  var HINT_TIME = 5;                          // seconds a hint stays on screen
 
   var S = {
-    screen: 'menu', focus: 0, langIdx: 0,     // focus: -1 = language button, 0..2 = stage cards
-    stageIdx: 0, stage: null, timer: 0, score: 0,
-    fact: null, newHigh: false, doneDelay: 0
+    screen: 'menu', focus: 0, langIdx: 0,     // focus: -1 = language buttons, 0.. = stage cards
+    stageIdx: 0, stage: null, timer: 0, score: 0, rank: 'C', place: 0, top: [],
+    fact: null, newHigh: false, doneDelay: 0, hintT: 0, lastBeep: 99
   };
   var hit = { langs: [], cards: [] };         // clickable areas, filled while drawing the menu
 
   function lang() { return LANGS[S.langIdx]; }
-  // {A} = the confirm button: "A" with a controller, "Enter" on keyboard only.
-  function T(k) {
-    var v = SJ.t(lang(), k);
-    var showA = SJ.Input.padCount() > 0 || (SJ.Touch && SJ.Touch.active());
-    return v.indexOf('{A}') < 0 ? v : v.split('{A}').join(showA ? 'A' : 'Enter');
-  }
+  function T(k) { return SJ.btn(SJ.t(lang(), k)); }     // {A} / {Y} -> the right button names
+  function cols() { var n = SJ.STAGES.length; return n <= 5 ? n : 4; }
+  function sz(base) { return Math.max(11, base * Math.min(W / 1600, H / 900)); }
 
   function resize() {
     var dpr = window.devicePixelRatio || 1;
@@ -40,48 +40,57 @@
   window.addEventListener('keydown', function (e) { if (e.code === 'KeyF') toggleFull(); });
   canvas.addEventListener('dblclick', toggleFull);
 
-  // Mouse / touch on the menu: click the language button or a stage card.
+  // Mouse / touch on the menu: click a language button or a stage card.
   canvas.addEventListener('click', function (e) {
     if (S.screen !== 'menu') return;
     var x = e.clientX, y = e.clientY;
     function inside(r) { return r && x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
     var picked = -1;
     hit.langs.forEach(function (r, k) { if (inside(r)) picked = k; });
-    if (picked >= 0) { S.langIdx = picked; S.focus = -1; return; }
+    if (picked >= 0) { S.langIdx = picked; S.focus = -1; SJ.sfx('move'); return; }
     hit.cards.forEach(function (r, k) { if (inside(r)) { S.focus = k; startStage(k); } });
   });
 
-  // ── high score (per stage, per day, this computer) ──
-  // k = stage key (e.g. 'stage1'), so scores stay with the right stage if the menu order changes
-  function highKey(k) { var d = new Date(); return 'sj_high_' + d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + '_' + k; }
-  var memHigh = {};
-  function getHigh(k) { try { return Number(localStorage.getItem(highKey(k))) || 0; } catch (e) { return memHigh[k] || 0; } }
-  function setHigh(k, v) { memHigh[k] = v; try { localStorage.setItem(highKey(k), String(v)); } catch (e) {} }
+  // ── today's top 5 (per stage, this computer, scores only — no names) ──
+  function dayKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  var memTop = {};
+  function getTop(k) {
+    try { var v = JSON.parse(localStorage.getItem('sj_top_' + dayKey() + '_' + k) || '[]'); return Array.isArray(v) ? v : []; }
+    catch (e) { return memTop[k] || []; }
+  }
+  function setTop(k, list) { memTop[k] = list; try { localStorage.setItem('sj_top_' + dayKey() + '_' + k, JSON.stringify(list)); } catch (e) {} }
 
   // ── flow ──
   function startStage(k) {
     var def = SJ.STAGES[k];
     S.stageIdx = k;
     S.stage = def.make((Date.now() & 0x7fffffff) || 1, 1, lang(), def.time);
-    S.screen = 'intro'; S.timer = 3.5; S.doneDelay = 0;
+    S.screen = 'intro'; S.timer = INTRO_TIME; S.doneDelay = 0; S.hintT = 0; S.lastBeep = 99;
+    SJ.sfx('select');
   }
   function endStage() {
-    var k = SJ.STAGES[S.stageIdx].key;
+    var def = SJ.STAGES[S.stageIdx], k = def.key;
     S.score = S.stage.score(0);
+    S.rank = SJ.rank(S.score, def.rank);
+    var res = SJ.addTop(getTop(k), S.score);
+    S.place = S.score > 0 ? res.place : 0;
+    if (S.place) setTop(k, res.list);
+    S.top = getTop(k);
+    S.newHigh = S.place === 1;
     var facts = SJ.FACTS.filter(function (f) { return f.stage === k; });
     S.fact = facts[Math.floor(Math.random() * facts.length)] || null;
-    S.newHigh = S.score > getHigh(k);
-    if (S.newHigh) setHigh(k, S.score);
     S.screen = 'results'; S.timer = RESULTS_TIME;
+    SJ.sfx(S.newHigh ? 'record' : 'end');
   }
-  function toMenu() { S.screen = 'menu'; S.focus = Math.max(0, S.stageIdx); }
+  function toMenu() { S.screen = 'menu'; S.focus = Math.max(0, Math.min(S.stageIdx, SJ.STAGES.length - 1)); }
 
   // Both controllers (and all keyboard keys) control the single player.
   function combined() {
     var a = SJ.Input.player(0), b = SJ.Input.player(1);
     return {
       x: Math.abs(a.x) >= Math.abs(b.x) ? a.x : b.x, y: Math.abs(a.y) >= Math.abs(b.y) ? a.y : b.y,
-      aHeld: a.aHeld || b.aHeld, aPressed: a.aPressed || b.aPressed, startPressed: a.startPressed || b.startPressed,
+      aHeld: a.aHeld || b.aHeld, aPressed: a.aPressed || b.aPressed, hintPressed: a.hintPressed || b.hintPressed,
+      startPressed: a.startPressed || b.startPressed,
       left: a.left || b.left, right: a.right || b.right, up: a.up || b.up, down: a.down || b.down
     };
   }
@@ -89,162 +98,260 @@
   function update(dt) {
     SJ.Input.poll();
     var p = combined();
+    if (p.aPressed || p.hintPressed || p.left || p.right || p.up || p.down) SJ.Sound.unlock();   // try to start sound
     var back = SJ.Input.escPressed() || p.startPressed;
     if (back && S.screen !== 'menu') { toMenu(); return; }
     if (S.screen === 'menu') {
+      var before = S.focus + ':' + S.langIdx;
       if (S.focus === -1) {                                   // on the language buttons
         if (p.left) S.langIdx = Math.max(0, S.langIdx - 1);
         if (p.right) S.langIdx = Math.min(LANGS.length - 1, S.langIdx + 1);
         if (p.down || p.aPressed || back) S.focus = 0;
       } else {
-        var n = SJ.STAGES.length, row = Math.floor(S.focus / COLS), lastRow = Math.floor((n - 1) / COLS);
-        if (p.left && S.focus % COLS > 0) S.focus--;
-        if (p.right && S.focus % COLS < COLS - 1 && S.focus + 1 < n) S.focus++;
-        if (p.up) S.focus = row > 0 ? S.focus - COLS : -1;        // top row: up goes to the language buttons
-        if (p.down && row < lastRow) S.focus = Math.min(n - 1, S.focus + COLS);
-        if (p.aPressed) startStage(S.focus);
+        var n = SJ.STAGES.length, c = cols(), row = Math.floor(S.focus / c), lastRow = Math.floor((n - 1) / c);
+        if (p.left && S.focus % c > 0) S.focus--;
+        if (p.right && S.focus % c < c - 1 && S.focus + 1 < n) S.focus++;
+        if (p.up) S.focus = row > 0 ? S.focus - c : -1;       // top row: up goes to the language buttons
+        if (p.down && row < lastRow) S.focus = Math.min(n - 1, S.focus + c);
+        if (p.aPressed) { startStage(S.focus); return; }
       }
+      if (before !== S.focus + ':' + S.langIdx) SJ.sfx('move');
     } else if (S.screen === 'intro') {
+      if (p.aPressed && S.timer > 3) S.timer = 3;
       S.timer -= dt;
-      if (S.timer <= 0) { S.screen = 'play'; S.timer = SJ.STAGES[S.stageIdx].time; }
+      var beat = Math.ceil(S.timer);
+      if (S.timer <= 3 && beat !== S.lastBeep && beat > 0) { S.lastBeep = beat; SJ.sfx('count'); }
+      if (S.timer <= 0) { S.screen = 'play'; S.timer = SJ.STAGES[S.stageIdx].time; S.lastBeep = 99; SJ.sfx('go'); }
     } else if (S.screen === 'play') {
+      // the hint pauses the game while it is on screen (A or the hint button closes it early)
+      if (S.hintT > 0) {
+        S.hintT = Math.max(0, S.hintT - dt);
+        if (p.aPressed || p.hintPressed) S.hintT = 0;
+        return;
+      }
+      if (p.hintPressed) { S.hintT = HINT_TIME; SJ.sfx('hint'); return; }
       S.timer -= dt;
+      var secs = Math.ceil(S.timer);
+      if (secs <= 5 && secs > 0 && secs !== S.lastBeep) { S.lastBeep = secs; SJ.sfx('tick'); }
       S.stage.update(dt, [p]);
       if (S.stage.done()) S.doneDelay += dt; else S.doneDelay = 0;
-      if (S.timer <= 0 || S.doneDelay > 2) endStage();      // short pause to show "All done!"
+      if (S.timer <= 0 || S.doneDelay > 2) endStage();
     } else if (S.screen === 'results') {
       S.timer -= dt;
       if (S.timer <= 0) { toMenu(); S.langIdx = 0; }         // visitor walked away: back to 繁體中文
-      else if (p.aPressed && S.timer < RESULTS_TIME - 1.5) toMenu();
+      else if (p.aPressed && S.timer < RESULTS_TIME - 1.5) { SJ.sfx('select'); toMenu(); }
     }
   }
 
-  // ── drawing ──
-  function bg(c1, c2) {
-    var g = ctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, c1); g.addColorStop(1, c2);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  }
-  function sz(base) { return Math.max(12, base * Math.min(W / 1600, H / 900)); }
-  function roundRect(x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-  }
+  // ── drawing helpers ──
+  function rr(x, y, w, h, r) { UI.roundRect(ctx, x, y, w, h, r); }
+  function wrapLines(str, size, maxW, weight) { ctx.font = (weight || '500') + ' ' + size + 'px ' + SJ.FONT; return SJ.wrap(ctx, str, maxW); }
+  function now() { return performance.now() / 1000; }
+  function stagePlayer() { return S.stage && S.stage.players ? S.stage.players[0] : {}; }
 
   function drawMenu() {
-    bg('#1b1f5e', '#5b2a86');
-    var t = performance.now() / 1000;
-    ['🔬', '🧪', '💡', '🌱', '⚡', '🧲', '🦠', '🔭'].forEach(function (e, i) {
-      var x = W * ((i * 0.137 + 0.06) % 1), y = H * (0.1 + 0.85 * ((i * 0.29) % 1)) + Math.sin(t + i) * 15;
-      ctx.globalAlpha = 0.2; SJ.emoji(ctx, e, x, y, sz(70)); ctx.globalAlpha = 1;
-    });
-    SJ.text(ctx, T('title'), W / 2, H * 0.1, sz(84), '#ffd166');
-    SJ.text(ctx, T('subtitle'), W / 2, H * 0.18, sz(34), '#fff', 'center', '500');
+    var t = now();
+    UI.grid(ctx, 0, 0, W, H, t, sz(64));
+    if (lang() !== 'en') SJ.text(ctx, 'S C I E N C E   J O U R N E Y', W / 2, H * 0.055, sz(20), C.dim, 'center', '600');
+    UI.glowText(ctx, T('title'), W / 2, H * 0.13, sz(84), C.cyan, 'center', '800');
+    SJ.text(ctx, T('subtitle'), W / 2, H * 0.205, sz(30), C.text, 'center', '500');
 
-    // Stage cards
-    // Stage cards: a grid of COLS columns (4 x 2 for 8 stages)
-    var n = SJ.STAGES.length, cols = Math.min(COLS, n), cw = sz(350), ch = sz(250), gap = sz(28);
-    var x0 = W / 2 - (cols * cw + (cols - 1) * gap) / 2, y0 = H * 0.25;
+    var n = SJ.STAGES.length, c = cols(), rows = Math.ceil(n / c), gap = sz(24);
+    var cw = Math.min(sz(290), (W * 0.94 - (c - 1) * gap) / c), ch = rows > 1 ? sz(250) : sz(400);
+    var x0 = W / 2 - (c * cw + (c - 1) * gap) / 2, y0 = H * 0.27;
     hit.cards = [];
     SJ.STAGES.forEach(function (def, k) {
-      var on = S.focus === k, lift = on ? sz(8) : 0;
-      var x = x0 + (k % COLS) * (cw + gap), y = y0 + Math.floor(k / COLS) * (ch + gap) - lift;
-      ctx.fillStyle = on ? '#ffd166' : '#3d2f7a';               // solid, so background icons don't show through
-      roundRect(x, y, cw, ch, sz(28)); ctx.fill();
-      if (on) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke(); }
-      var fg = on ? '#1b1f5e' : '#fff';
-      SJ.emoji(ctx, def.icon, x + cw / 2, y + ch * 0.26, sz(80));
-      var fs = sz(34);                                         // shrink long names (English) to fit the card
-      ctx.font = '700 ' + fs + 'px ' + SJ.FONT;
-      while (fs > 14 && ctx.measureText(T(def.key)).width > cw * 0.88) { fs--; ctx.font = '700 ' + fs + 'px ' + SJ.FONT; }
-      SJ.text(ctx, T(def.key), x + cw / 2, y + ch * 0.56, fs, fg);
-      SJ.text(ctx, '⏱ ' + def.time + 's', x + cw / 2, y + ch * 0.74, sz(24), fg, 'center', '500');
-      SJ.text(ctx, '🏆 ' + T('best') + ': ' + getHigh(def.key), x + cw / 2, y + ch * 0.89, sz(22), on ? '#1b1f5e' : '#ffd166', 'center', '500');
+      var on = S.focus === k, lift = on ? sz(10) : 0, col = def.color || C.cyan;
+      var x = x0 + (k % c) * (cw + gap), y = y0 + Math.floor(k / c) * (ch + gap) - lift;
+      ctx.save();
+      if (on) { ctx.shadowColor = col; ctx.shadowBlur = 30; }
+      ctx.fillStyle = on ? 'rgba(24,36,72,0.97)' : C.panel; rr(x, y, cw, ch, sz(20)); ctx.fill();
+      ctx.strokeStyle = col; ctx.globalAlpha = on ? 1 : 0.45; ctx.lineWidth = on ? 4 : 2; ctx.stroke();
+      ctx.restore();
+      UI.icon(ctx, def.key, x + cw / 2, y + ch * 0.25, Math.min(cw * 0.42, ch * 0.3), col);
+      SJ.fitText(ctx, T(def.key), x + cw / 2, y + ch * 0.53, cw * 0.9, sz(30), C.text);
+      if (def.tag) SJ.fitText(ctx, T(def.tag), x + cw / 2, y + ch * 0.63, cw * 0.88, sz(19), C.dim, 'center', '500');
+      ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(x + cw * 0.1, y + ch * 0.71, cw * 0.8, 1);
+      SJ.text(ctx, def.time + 's', x + cw / 2, y + ch * 0.79, sz(22), C.dim, 'center', '600');
+      var top = getTop(def.key);
+      var best = top.length ? T('best') + ' ' + top[0] + '  ·  ' + SJ.rank(top[0], def.rank) : T('best') + ' —';
+      SJ.fitText(ctx, best, x + cw / 2, y + ch * 0.89, cw * 0.9, sz(21), C.amber, 'center', '700');
       hit.cards.push([x, y, cw, ch]);
     });
 
-    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 4);
-    if (S.focus >= 0) SJ.text(ctx, '▶ ' + T(SJ.STAGES[S.focus].key) + '   ' + T('pressPlay'), W / 2, H * 0.89, sz(36), '#fff');
-    else SJ.text(ctx, '🌐 ' + T('langHelp'), W / 2, H * 0.89, sz(36), '#fff');
+    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 4);
+    if (S.focus >= 0) SJ.fitText(ctx, '▶ ' + T(SJ.STAGES[S.focus].key) + '    ' + T('pressPlay'), W / 2, H * 0.86, W * 0.9, sz(34), C.text);
+    else SJ.fitText(ctx, T('langHelp'), W / 2, H * 0.86, W * 0.9, sz(34), C.text);
     ctx.globalAlpha = 1;
-
+    SJ.text(ctx, T('menuHelp') + '     🎮 ' + SJ.Input.padCount(), W / 2, H * 0.925, sz(20), C.dim, 'center', '500');
+    if (!SJ.Sound.ready()) SJ.text(ctx, T('clickSound'), W / 2, H * 0.97, sz(18), 'rgba(255,201,74,0.8)', 'center', '500');
     drawLangBar();
-    SJ.text(ctx, T('menuHelp') + '    🎮 ' + SJ.Input.padCount(), W / 2, H * 0.96, sz(22), 'rgba(255,255,255,0.55)', 'center', '500');
   }
 
   // Language buttons (top-right): 繁體中文 · English · 简体中文, all visible.
   // Controller: ↑ to reach them, ←→ switches the language at once, ↓ or A goes back to the stages.
   function drawLangBar() {
-    var bw = sz(170), bh = sz(56), gap = sz(8), lf = S.focus === -1;
-    var total = LANGS.length * bw + (LANGS.length - 1) * gap, x0 = W - total - sz(24), y = sz(24);
-    if (lf) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; roundRect(x0 - 6, y - 6, total + 12, bh + 12, sz(18)); ctx.stroke(); }
+    var bw = sz(150), bh = sz(48), gap = sz(8), lf = S.focus === -1;
+    var total = LANGS.length * bw + (LANGS.length - 1) * gap, x0 = W - total - sz(24), y = sz(20);
+    if (lf) { ctx.save(); ctx.shadowColor = C.cyan; ctx.shadowBlur = 16; ctx.strokeStyle = C.cyan; ctx.lineWidth = 3; rr(x0 - 6, y - 6, total + 12, bh + 12, sz(16)); ctx.stroke(); ctx.restore(); }
     hit.langs = [];
     LANGS.forEach(function (l, k) {
       var x = x0 + k * (bw + gap), on = k === S.langIdx;
-      ctx.fillStyle = on ? '#ffd166' : 'rgba(255,255,255,0.15)';
-      roundRect(x, y, bw, bh, sz(14)); ctx.fill();
-      SJ.text(ctx, LANG_LABEL[l], x + bw / 2, y + bh / 2, sz(26), on ? '#1b1f5e' : '#fff');
+      ctx.fillStyle = on ? C.cyan : 'rgba(255,255,255,0.06)'; rr(x, y, bw, bh, sz(12)); ctx.fill();
+      ctx.strokeStyle = on ? C.cyan : 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1.5; ctx.stroke();
+      SJ.text(ctx, LANG_LABEL[l], x + bw / 2, y + bh / 2, sz(22), on ? C.bg : C.text);
       hit.langs.push([x, y, bw, bh]);
     });
   }
 
   function drawIntro() {
-    bg('#1b1f5e', '#5b2a86');
-    var def = SJ.STAGES[S.stageIdx];
-    SJ.emoji(ctx, def.icon, W / 2, H * 0.2, sz(120));
-    SJ.fitText(ctx, T(def.key), W / 2, H * 0.38, W * 0.9, sz(80), '#ffd166');
-    ctx.font = '500 ' + sz(40) + 'px ' + SJ.FONT;                // long text (English) wraps onto 2 lines
-    var how = SJ.wrap(ctx, T(def.how), W * 0.9);
-    how.forEach(function (ln, k) { SJ.text(ctx, ln, W / 2, H * 0.53 + k * sz(50), sz(40), '#fff', 'center', '500'); });
-    if (def.hint) {
-      ctx.font = '500 ' + sz(32) + 'px ' + SJ.FONT;
-      SJ.wrap(ctx, T(def.hint), W * 0.9).forEach(function (ln, k) {
-        SJ.text(ctx, ln, W / 2, H * 0.55 + how.length * sz(50) + k * sz(40), sz(32), '#ffd166', 'center', '500');
-      });
+    var def = SJ.STAGES[S.stageIdx], col = def.color || C.cyan, t = now();
+    UI.grid(ctx, 0, 0, W, H, t, sz(64));
+    UI.icon(ctx, def.key, W / 2, H * 0.14, sz(130), col);
+    UI.glowText(ctx, T(def.key), W / 2, H * 0.29, sz(72), col, 'center', '800');
+    var maxW = Math.min(W * 0.86, sz(1300)), y = H * 0.39;
+    SJ.text(ctx, T('mission'), W / 2, y, sz(22), C.dim, 'center', '700'); y += sz(42);
+    wrapLines(T(def.how), sz(36), maxW).forEach(function (ln) { SJ.text(ctx, ln, W / 2, y, sz(36), C.text, 'center', '500'); y += sz(48); });
+    y += sz(14);
+    if (def.keys) {
+      SJ.text(ctx, T('controls'), W / 2, y, sz(22), C.dim, 'center', '700'); y += sz(40);
+      SJ.fitText(ctx, T(def.keys), W / 2, y, maxW, sz(34), C.amber); y += sz(56);
     }
-    var c = Math.ceil(S.timer - 0.5);
-    SJ.text(ctx, c > 0 ? String(c) : T('go'), W / 2, H * 0.85, sz(90), '#7CFC7C');
+    SJ.text(ctx, 'B ' + def.rank[0] + '    A ' + def.rank[1] + '    S ' + def.rank[2], W / 2, y, sz(26), C.dim, 'center', '700'); y += sz(44);
+    SJ.text(ctx, T('hintHow'), W / 2, y, sz(24), C.dim, 'center', '500');
+    if (S.timer > 3) {
+      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 5);
+      SJ.text(ctx, T('skip'), W / 2, H * 0.9, sz(28), C.text, 'center', '600');
+      ctx.globalAlpha = 1;
+    } else {
+      var c = Math.ceil(S.timer), f = S.timer - Math.floor(S.timer);
+      UI.glowText(ctx, c > 0 ? String(c) : T('go'), W / 2, H * 0.89, sz(80 + 40 * f), C.lime, 'center', '800');
+    }
   }
 
+  // The stage is drawn in its own 800 x 900 area in the middle; the bars at the sides become info panels.
   function drawPlay() {
-    ctx.fillStyle = '#111'; ctx.fillRect(0, 0, W, H);
-    var s = Math.min(W / SJ.VW, H / SJ.VH);
+    var def = SJ.STAGES[S.stageIdx], t = now(), L = lang();
+    UI.grid(ctx, 0, 0, W, H, t, sz(64));
+    var s = Math.min(W / SJ.VW, H / SJ.VH), fw = SJ.VW * s, fx = (W - fw) / 2, fy = (H - SJ.VH * s) / 2;
+    var p0 = stagePlayer(), score = S.stage.score(0), secs = Math.max(0, Math.ceil(S.timer));
+    var struggling = (p0.wrongRow || 0) >= 2 && S.hintT <= 0;
     ctx.save();
-    ctx.translate((W - SJ.VW * s) / 2, (H - SJ.VH * s) / 2);
-    ctx.scale(s, s);
+    ctx.translate(fx, fy); ctx.scale(s, s);
     ctx.beginPath(); ctx.rect(0, 0, SJ.VW, SJ.VH); ctx.clip();
     S.stage.draw(ctx, 0);
-    ctx.fillStyle = '#14182e'; ctx.fillRect(0, 0, SJ.VW, 80);
-    SJ.text(ctx, T('score') + ' ' + S.stage.score(0), 20, 40, 32, '#ffd166', 'left');
-    var secs = Math.max(0, Math.ceil(S.timer));
-    SJ.text(ctx, '⏱ ' + secs, SJ.VW - 20, 40, 34, secs <= 10 ? '#ff6b6b' : '#fff', 'right');
+    // top bar inside the play area
+    ctx.fillStyle = 'rgba(6,10,23,0.97)'; ctx.fillRect(0, 0, SJ.VW, 80);
+    ctx.fillStyle = def.color || C.cyan; ctx.fillRect(0, 78, SJ.VW, 2);
+    SJ.text(ctx, T('score') + ' ' + score, 20, 40, 32, C.cyan, 'left', '800');
+    SJ.text(ctx, secs + 's', SJ.VW - 20, 40, 34, secs <= 10 ? C.red : C.text, 'right', '800');
+    var combo = p0.streak || 0;
+    if (struggling) { ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 6); SJ.fitText(ctx, T('needHint'), 400, 40, 360, 26, C.amber); ctx.globalAlpha = 1; }
+    else if (combo >= 2) UI.glowText(ctx, 'COMBO ×' + combo, 400, 40, 30, C.amber, 'center', '800', 12);
+    else SJ.text(ctx, T('hintBtn'), 400, 40, 22, C.dim, 'center', '600');
+    // hint box (asked for with the hint button)
+    if (S.hintT > 0) {
+      var key = S.stage.hintKey ? S.stage.hintKey(0) : def.hint;
+      var lines = wrapLines('💡 ' + SJ.t(L, key), 28, 700, '600');
+      ctx.globalAlpha = Math.min(1, S.hintT * 2);
+      ctx.fillStyle = 'rgba(6,10,23,0.55)'; ctx.fillRect(0, 80, SJ.VW, SJ.VH - 80);      // game paused
+      ctx.fillStyle = 'rgba(255,201,74,0.97)'; rr(30, 196, SJ.VW - 60, 24 + lines.length * 38, 16); ctx.fill();
+      lines.forEach(function (ln, k) { SJ.text(ctx, ln, 400, 196 + 12 + 19 + k * 38, 28, '#1a1300', 'center', '600'); });
+      SJ.text(ctx, T('hintClose'), 400, 196 + 40 + lines.length * 38, 20, '#ffffff', 'center', '600');
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
+    ctx.save(); ctx.shadowColor = def.color || C.cyan; ctx.shadowBlur = 20; ctx.strokeStyle = def.color || C.cyan; ctx.globalAlpha = 0.6; ctx.lineWidth = 2;
+    ctx.strokeRect(fx, fy, fw, SJ.VH * s); ctx.restore();
+
+    var side = fx;
+    if (side < 150) return;                                     // narrow screen: no side panels
+    var u = Math.min(side / 300, H / 900), pad = 16 * u, pw = side - 2 * pad;
+    // On a touch screen the ⌂ button (top-left), D-pad (bottom-left), 💡 and A (bottom-right) sit over the panels:
+    // move the left panel into the space between them and leave out the controls text on the right.
+    var touch = !!(SJ.Touch && SJ.Touch.active());
+    var Y = touch ? [0.13, 0.2, 0.27, 0.355, 0.415, 0.49, 0.56, 0.635] : [0.07, 0.17, 0.25, 0.36, 0.43, 0.53, 0.62, 0.71];
+    // left panel: stage, score, combo, live rank
+    var cx = side / 2;
+    SJ.fitText(ctx, T(def.key), cx, H * Y[0], pw, 26 * u, def.color || C.cyan);
+    SJ.text(ctx, T('score'), cx, H * Y[1], 22 * u, C.dim, 'center', '700');
+    UI.glowText(ctx, String(score), cx, H * Y[2], 76 * u, C.cyan, 'center', '800');
+    SJ.text(ctx, 'COMBO', cx, H * Y[3], 22 * u, C.dim, 'center', '700');
+    if (combo >= 2) UI.glowText(ctx, '×' + combo, cx, H * Y[4], 56 * u, C.amber, 'center', '800');
+    else SJ.text(ctx, '×' + combo, cx, H * Y[4], 56 * u, 'rgba(255,255,255,0.25)', 'center', '800');
+    var rank = SJ.rank(score, def.rank), rc = UI.RANK_COLOR[rank];
+    SJ.text(ctx, T('rankL'), cx, H * Y[5], 22 * u, C.dim, 'center', '700');
+    UI.glowText(ctx, rank, cx, H * Y[6], (touch ? 80 : 96) * u, rc, 'center', '800');
+    var nextIdx = { C: 0, B: 1, A: 2 }[rank];
+    if (nextIdx !== undefined) {
+      var need = def.rank[nextIdx] - score, nr = ['B', 'A', 'S'][nextIdx];
+      SJ.fitText(ctx, T('nextRank').replace('{N}', need).replace('{R}', nr), cx, H * Y[7], pw, 20 * u, C.dim, 'center', '600');
+    }
+    // right panel: time, hint button, today's top 5 (with where you are now), controls
+    var rx = W - side / 2;
+    SJ.text(ctx, 'TIME', rx, H * 0.07, 22 * u, C.dim, 'center', '700');
+    UI.glowText(ctx, secs + 's', rx, H * 0.14, 64 * u, secs <= 10 ? C.red : C.text, 'center', '800');
+    ctx.globalAlpha = struggling ? 0.55 + 0.45 * Math.sin(t * 6) : 1;
+    SJ.fitText(ctx, struggling ? T('needHint') : T('hintBtn'), rx, H * 0.23, pw, 24 * u, struggling ? C.amber : C.text, 'center', '700');
+    ctx.globalAlpha = 1;
+    SJ.text(ctx, T('todayTop'), rx, H * 0.31, 22 * u, C.dim, 'center', '700');
+    var live = score > 0 ? SJ.addTop(getTop(def.key), score) : { list: getTop(def.key), place: 0 }, rowH = H * 0.052;
+    for (var k = 0; k < 5; k++) {
+      var y = H * 0.36 + k * rowH, you = live.place === k + 1 && score > 0;
+      var val = live.list[k];
+      if (you) { ctx.fillStyle = 'rgba(59,232,255,0.18)'; rr(rx - pw / 2, y - rowH * 0.45, pw, rowH * 0.9, 8 * u); ctx.fill(); }
+      SJ.text(ctx, '#' + (k + 1), rx - pw * 0.38, y, 22 * u, you ? C.cyan : C.dim, 'left', '700');
+      SJ.text(ctx, val === undefined ? '—' : String(val) + (you ? '  ◀' : ''), rx + pw * 0.38, y, 24 * u, you ? C.cyan : C.text, 'right', '700');
+    }
+    if (def.keys && !touch) {
+      SJ.text(ctx, T('controls'), rx, H * 0.66, 22 * u, C.dim, 'center', '700');
+      wrapLines(T(def.keys), 21 * u, pw, '600').forEach(function (ln, k) { SJ.text(ctx, ln, rx, H * 0.71 + k * 28 * u, 21 * u, C.amber, 'center', '600'); });
+    }
   }
 
   function drawResults() {
-    bg('#1b1f5e', '#5b2a86');
-    var def = SJ.STAGES[S.stageIdx], L = lang();
-    SJ.emoji(ctx, def.icon, W / 2, H * 0.12, sz(90));
-    SJ.text(ctx, T(def.key), W / 2, H * 0.25, sz(60), '#ffd166');
-    SJ.text(ctx, T('score') + '  ' + S.score, W / 2, H * 0.4, sz(96), '#fff');
-    var st = SJ.stars(S.score, def.stars);
-    SJ.text(ctx, '⭐'.repeat(st) + '☆'.repeat(3 - st), W / 2, H * 0.53, sz(70), '#ffd166');
-    SJ.text(ctx, (S.newHigh ? '🎉 ' + T('newHigh') + '  ' : T('high') + ': ') + getHigh(def.key), W / 2, H * 0.64, sz(34), S.newHigh ? '#7CFC7C' : '#fff');
-    if (S.fact) {
-      ctx.font = '500 ' + sz(28) + 'px ' + SJ.FONT;
-      var lines = SJ.wrap(ctx, '💡 ' + T('funFact') + '  ' + S.fact[L], W * 0.76);
-      var lh = sz(36), boxH = lines.length * lh + sz(20);
-      ctx.fillStyle = 'rgba(255,255,255,0.1)'; roundRect(W * 0.1, H * 0.71, W * 0.8, boxH, sz(16)); ctx.fill();
-      lines.forEach(function (ln, k) { SJ.text(ctx, ln, W / 2, H * 0.71 + sz(10) + lh * (k + 0.5), sz(28), '#fff', 'center', '500'); });
+    var def = SJ.STAGES[S.stageIdx], L = lang(), t = now(), col = def.color || C.cyan;
+    UI.grid(ctx, 0, 0, W, H, t, sz(64));
+    UI.icon(ctx, def.key, W / 2, H * 0.09, sz(90), col);
+    SJ.fitText(ctx, T(def.key), W / 2, H * 0.19, W * 0.9, sz(50), col);
+    SJ.text(ctx, T('rankL'), W / 2, H * 0.27, sz(24), C.dim, 'center', '700');
+    var pulse = 1 + 0.04 * Math.sin(t * 4);
+    UI.glowText(ctx, S.rank, W / 2, H * 0.39, sz(190 * pulse), UI.RANK_COLOR[S.rank], 'center', '800');
+    SJ.text(ctx, T('score') + '  ' + S.score, W / 2, H * 0.52, sz(56), C.text, 'center', '800');
+    if (S.place) UI.glowText(ctx, T('place').replace('{N}', S.place) + (S.newHigh ? '  🏆 ' + T('newHigh') : ''), W / 2, H * 0.6, sz(34), C.lime, 'center', '800', 10);
+    else SJ.text(ctx, T('notTop'), W / 2, H * 0.6, sz(30), C.dim, 'center', '600');
+    // today's top 5 in a row
+    var bw = sz(150), gap = sz(14), x0 = W / 2 - (5 * bw + 4 * gap) / 2, y = H * 0.67;
+    for (var k = 0; k < 5; k++) {
+      var me = S.place === k + 1, x = x0 + k * (bw + gap);
+      ctx.fillStyle = me ? 'rgba(59,232,255,0.22)' : 'rgba(255,255,255,0.05)'; rr(x, y, bw, sz(54), sz(10)); ctx.fill();
+      if (me) { ctx.strokeStyle = C.cyan; ctx.lineWidth = 2; ctx.stroke(); }
+      SJ.text(ctx, '#' + (k + 1) + '  ' + (S.top[k] === undefined ? '—' : S.top[k]), x + bw / 2, y + sz(27), sz(24), me ? C.cyan : C.text, 'center', '700');
     }
-    SJ.text(ctx, T('backMenu') + '   (' + T('backIn') + ' ' + Math.ceil(S.timer) + ')', W / 2, H * 0.9, sz(30), '#fff', 'center', '500');
-    SJ.text(ctx, T('learnMore'), W / 2, H * 0.96, sz(24), 'rgba(255,255,255,0.7)', 'center', '500');
+    if (S.fact) {
+      var lines = wrapLines('💡 ' + T('funFact') + '  ' + S.fact[L], sz(26), W * 0.74);
+      var lh = sz(34), boxH = lines.length * lh + sz(20);
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; rr(W * 0.12, H * 0.76, W * 0.76, boxH, sz(14)); ctx.fill();
+      lines.forEach(function (ln, k) { SJ.text(ctx, ln, W / 2, H * 0.76 + sz(10) + lh * (k + 0.5), sz(26), C.text, 'center', '500'); });
+    }
+    SJ.text(ctx, T('backMenu') + '   (' + T('backIn') + ' ' + Math.ceil(S.timer) + ')', W / 2, H * 0.92, sz(26), C.text, 'center', '600');
+    SJ.text(ctx, T('learnMore'), W / 2, H * 0.965, sz(22), C.dim, 'center', '500');
   }
 
+  // Slow computer? Glow effects (shadowBlur) are the most expensive part of drawing. If the game runs below
+  // about 35 frames per second for 3 seconds, switch them off for the rest of the session.
+  var slowT = 0, lowFx = /[?&]lowfx=1/.test(location.search);
+  function lowEffects() {
+    lowFx = true; ctx.shadowBlur = 0;
+    try { Object.defineProperty(ctx, 'shadowBlur', { get: function () { return 0; }, set: function () {} }); } catch (e) {}
+  }
+  if (lowFx) lowEffects();
   var last = performance.now();
-  function frame(now) {
-    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+  function frame(nowMs) {
+    var raw = (nowMs - last) / 1000;
+    var dt = Math.min(0.05, raw); last = nowMs;
+    // count slow frames (gaps of 2 s or more are ignored, e.g. the tab was hidden)
+    if (!lowFx && raw < 2) { slowT = raw > 1 / 35 ? slowT + raw : Math.max(0, slowT - raw); if (slowT > 3) lowEffects(); }
     try {
       update(dt);
       if (S.screen === 'menu') drawMenu();
@@ -257,5 +364,6 @@
     requestAnimationFrame(frame);
   }
   window.SJ_STATE = S; // for testing
+  S.lowFx = function () { return lowFx; };
   requestAnimationFrame(frame);
 })();

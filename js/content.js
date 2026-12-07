@@ -160,7 +160,41 @@ SJ.SPECIMENS = [
 SJ.PLACES = [
   { id: 'moon', g: 30, sky: '#0b0c1e', ground: '#adb5bd', en: 'Moon', zhs: '月球', zht: '月球' },
   { id: 'mars', g: 60, sky: '#3d1408', ground: '#c1440e', en: 'Mars', zhs: '火星', zht: '火星' },
-  { id: 'earth', g: 110, sky: '#4ea8de', ground: '#52b788', en: 'Earth', zhs: '地球', zht: '地球' }
+  { id: 'earth', g: 110, sky: '#16304d', ground: '#2f6b4f', en: 'Earth', zhs: '地球', zht: '地球' }
+];
+
+// 脊椎動物分類（中一）— Unit 3: the five vertebrate groups (+ invertebrates as traps).
+// V(picture, group, English, 简体, 繁體). picture = an emoji, or '#name' = a drawn picture (js/stage_vertebrate.js,
+// SJ.drawAnimal) for animals with no emoji or with an emoji older Macs / Windows cannot show.
+// Groups: fish, amph, rept, bird, mamm, inv (invertebrate).
+// Trick items on purpose: 鯨/海豚/蝙蝠/鴨嘴獸/穿山甲 (mammals), 企鵝/鴕鳥/奇異鳥 (birds), 鱷魚 (reptile),
+// 娃娃魚/六角恐龍 (amphibians), 海馬/鰻魚 (fish), 八爪魚/墨魚 (invertebrates). Textbook U3 names 藍鯨, 鴕鳥, 蝙蝠, 鴨嘴獸.
+function V(e, g, en, zhs, zht) { return { e: e, g: g, en: en, zhs: zhs, zht: zht }; }
+SJ.VERT_GROUPS = ['fish', 'amph', 'rept', 'bird', 'mamm'];
+SJ.VERTEBRATES = [
+  V('🦈', 'fish', 'Shark', '鲨鱼', '鯊魚'),          V('🐠', 'fish', 'Tropical fish', '热带鱼', '熱帶魚'),
+  V('🐡', 'fish', 'Pufferfish', '河豚', '河豚'),        V('#seahorse', 'fish', 'Seahorse', '海马', '海馬'),
+  V('🐟', 'fish', 'Salmon', '三文鱼', '三文魚'),        V('#eel', 'fish', 'Eel', '鳗鱼', '鰻魚'),
+  V('#goldfish', 'fish', 'Goldfish', '金鱼', '金魚'),
+  V('🐸', 'amph', 'Frog', '青蛙', '青蛙'),              V('#toad', 'amph', 'Toad', '蟾蜍', '蟾蜍'),
+  V('#newt', 'amph', 'Newt', '蝾螈', '蠑螈'),                V('#gsal', 'amph', 'Giant salamander', '娃娃鱼', '娃娃魚'),
+  V('#axolotl', 'amph', 'Axolotl', '六角恐龙', '六角恐龍'),     V('🐸', 'amph', "Romer's tree frog", '卢氏小树蛙', '盧氏小樹蛙'),
+  V('🐊', 'rept', 'Crocodile', '鳄鱼', '鱷魚'),         V('🐢', 'rept', 'Sea turtle', '海龟', '海龜'),
+  V('🐍', 'rept', 'Snake', '蛇', '蛇'),                 V('🦎', 'rept', 'Lizard', '蜥蜴', '蜥蜴'),
+  V('🦎', 'rept', 'Gecko', '壁虎', '壁虎'),               V('#chameleon', 'rept', 'Chameleon', '变色龙', '變色龍'),
+  V('🐧', 'bird', 'Penguin', '企鹅', '企鵝'),           V('#ostrich', 'bird', 'Ostrich', '鸵鸟', '鴕鳥'),
+  V('🦉', 'bird', 'Owl', '猫头鹰', '貓頭鷹'),           V('🦩', 'bird', 'Flamingo', '火烈鸟', '火烈鳥'),
+  V('🦆', 'bird', 'Duck', '鸭', '鴨'),                  V('🦅', 'bird', 'Eagle', '鹰', '鷹'),
+  V('🦜', 'bird', 'Parrot', '鹦鹉', '鸚鵡'),            V('#kiwi', 'bird', 'Kiwi', '几维鸟', '奇異鳥'),
+  V('🐋', 'mamm', 'Blue whale', '蓝鲸', '藍鯨'),        V('🐬', 'mamm', 'Dolphin', '海豚', '海豚'),
+  V('🦇', 'mamm', 'Bat', '蝙蝠', '蝙蝠'),               V('#platypus', 'mamm', 'Platypus', '鸭嘴兽', '鴨嘴獸'),
+  V('#seal', 'mamm', 'Seal', '海豹', '海豹'),              V('🦘', 'mamm', 'Kangaroo', '袋鼠', '袋鼠'),
+  V('#pangolin', 'mamm', 'Pangolin', '穿山甲', '穿山甲'),        V('🐘', 'mamm', 'Elephant', '大象', '大象'),
+  V('🐒', 'mamm', 'Monkey', '猴子', '猴子'),
+  V('🐙', 'inv', 'Octopus', '八爪鱼', '八爪魚'),        V('🦑', 'inv', 'Cuttlefish', '墨鱼', '墨魚'),
+  V('#starfish', 'inv', 'Starfish', '海星', '海星'),             V('🦀', 'inv', 'Crab', '蟹', '蟹'),
+  V('🦐', 'inv', 'Shrimp', '虾', '蝦'),                 V('#jelly', 'inv', 'Jellyfish', '水母', '水母'),
+  V('🦋', 'inv', 'Butterfly', '蝴蝶', '蝴蝶'),          V('🐌', 'inv', 'Snail', '蜗牛', '蝸牛')
 ];
 
 // Universal indicator colours, pH 0..14.
@@ -187,6 +221,21 @@ SJ.FACTS = [
   { stage: 'stage3', en: 'Periscopes use two mirrors to let submarines see above the water.',
     zhs: '潜望镜利用两块镜子，让潜艇看到水面上的东西。',
     zht: '潛望鏡利用兩塊鏡子，讓潛艇看到水面上的東西。' },
+  { stage: 'vertebrate', en: 'Bats are the only mammals that can truly fly. Their wings are two layers of skin.',
+    zhs: '蝙蝠是唯一能够飞行的哺乳动物，它的翅膀由两层皮肤构成。',
+    zht: '蝙蝠是唯一能夠飛行的哺乳動物，牠的翅膀由兩層皮膚構成。' },
+  { stage: 'vertebrate', en: 'The platypus is a mammal that lays eggs!',
+    zhs: '鸭嘴兽是会产卵的哺乳动物！',
+    zht: '鴨嘴獸是會產卵的哺乳動物！' },
+  { stage: 'vertebrate', en: 'A whale breathes with lungs and feeds its babies milk, so it is a mammal, not a fish.',
+    zhs: '鲸用肺呼吸，又用乳汁哺育幼儿，所以是哺乳类，不是鱼类。',
+    zht: '鯨用肺呼吸，又用乳汁哺育幼兒，所以是哺乳類，不是魚類。' },
+  { stage: 'neutral', en: 'A neutral substance has a pH of 7.',
+    zhs: '中性物质的 pH 值是 7。',
+    zht: '中性物質的 pH 值是 7。' },
+  { stage: 'neutral', en: 'Some hair conditioners are slightly acidic. They neutralize the slightly alkaline shampoo.',
+    zhs: '有些护发素略呈酸性，可以中和略呈碱性的洗发露。',
+    zht: '有些護髮素略呈酸性，可以中和略呈鹼性的洗髮露。' },
   { stage: 'water', en: 'Water boils at 100 °C and freezes into ice at 0 °C.',
     zhs: '水在 100 °C 沸腾，在 0 °C 凝固成冰。',
     zht: '水在 100 °C 沸騰，在 0 °C 凝固成冰。' },

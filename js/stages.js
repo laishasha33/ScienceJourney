@@ -30,7 +30,8 @@ SJ.emoji = function (ctx, e, x, y, size) {
 };
 // Split text into lines that fit maxW (words for English, characters for Chinese).
 SJ.wrap = function (ctx, str, maxW) {
-  var parts = /[\u3400-\u9fff]/.test(str) ? str.split('') : str.split(/(?<= )/);
+  // Chinese: one character at a time, but keep English words / numbers (e.g. "Enter", "pH 7") in one piece
+  var parts = /[\u3400-\u9fff]/.test(str) ? (str.match(/[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]|[^\s\u3000-\u303f\u3400-\u9fff\uff00-\uffef]+\s*|\s+/g) || []) : str.split(/(?<= )/);
   var lines = [], line = '';
   parts.forEach(function (w) {
     if (ctx.measureText(line + w).width > maxW && line) { lines.push(line.trim()); line = w; } else line += w;
@@ -39,10 +40,13 @@ SJ.wrap = function (ctx, str, maxW) {
   return lines;
 };
 // Text with {A} replaced by the confirm button: "A" with a controller, "Enter" on keyboard only.
-SJ.tA = function (lang, key) {
-  var pad = (SJ.Input && SJ.Input.padCount && SJ.Input.padCount() > 0) || (SJ.Touch && SJ.Touch.active());
-  return SJ.t(lang, key).split('{A}').join(pad ? 'A' : 'Enter');
+// {Y} = the hint button: "Y" with a controller, "💡" on a touch screen, "H" on keyboard only.
+SJ.btn = function (str) {
+  var pad = !!(SJ.Input && SJ.Input.padCount && SJ.Input.padCount() > 0);
+  var touch = !pad && !!(SJ.Touch && SJ.Touch.active());
+  return str.split('{A}').join(pad || touch ? 'A' : 'Enter').split('{Y}').join(pad ? 'Y' : (touch ? '💡' : 'H'));
 };
+SJ.tA = function (lang, key) { return SJ.btn(SJ.t(lang, key)); };
 SJ.lerp = function (a, b, t) { return a + (b - a) * Math.max(0, Math.min(1, t)); };
 
 // Floating "+10" style messages.
@@ -407,7 +411,7 @@ SJ.makeLight = function (seed, n, lang, duration) {
     targets.push({ x: M.x + Math.cos(ang) * dist, y: Math.max(200, Math.min(830, M.y + Math.sin(ang) * dist)) });
   }
   var P = [];
-  for (var i = 0; i < n; i++) P.push({ angle: Math.PI / 4, idx: 0, score: 0, pop: new Popups(), fire: 0, cool: 0 });
+  for (var i = 0; i < n; i++) P.push({ angle: Math.PI / 4, idx: 0, score: 0, streak: 0, wrongRow: 0, pop: new Popups(), fire: 0, cool: 0 });
   var st = { elapsed: 0, duration: duration || 60, targets: targets };
   st.done = function () { return false; };
   var SRC_X = 40, TR = 36;
@@ -432,10 +436,15 @@ SJ.makeLight = function (seed, n, lang, duration) {
         var hit = SJ.rayPointDist(M.x, M.y, b.rdx, b.rdy, tg.x, tg.y);
         p.fire = 0.3; p.cool = 0.45;
         if (hit && hit.d < TR + 6) {
-          p.score += 20; p.idx++;
-          p.pop.add('+20 ' + SJ.t(lang, 'hit'), tg.x, tg.y - 40, '#7CFC7C', 38);
+          p.streak++; p.wrongRow = 0;
+          var pts = 20 + SJ.comboBonus(p.streak);
+          p.score += pts; p.idx++;
+          p.pop.add('+' + pts + ' ' + SJ.t(lang, 'hit'), tg.x, tg.y - 40, '#a3ff4f', 38);
+          SJ.sfx('ok', p.streak);
         } else {
-          p.pop.add(SJ.t(lang, 'miss'), tg.x, tg.y - 40, '#ffd166', 34);   // no points lost
+          p.streak = 0; p.wrongRow++;
+          p.pop.add(SJ.t(lang, 'miss'), tg.x, tg.y - 40, '#ffc94a', 34);   // no points lost
+          SJ.sfx('bad');
         }
       }
     });
@@ -443,10 +452,7 @@ SJ.makeLight = function (seed, n, lang, duration) {
 
   st.draw = function (ctx, i) {
     var p = P[i];
-    ctx.fillStyle = '#0d1b2a'; ctx.fillRect(0, 0, SJ.VW, SJ.VH);
-    // stars
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    for (var s = 0; s < 40; s++) ctx.fillRect((s * 197) % SJ.VW, 160 + (s * 113) % 720, 2, 2);
+    SJ.UI.grid(ctx, 0, 80, SJ.VW, SJ.VH - 80, st.elapsed, 50);
     var b = beam(p), tg = targets[p.idx];
     // target
     var pulse = 1 + 0.08 * Math.sin(st.elapsed * 6);
@@ -462,8 +468,11 @@ SJ.makeLight = function (seed, n, lang, duration) {
     ctx.strokeStyle = bright ? '#ff2a2a' : 'rgba(255,60,60,0.45)';
     ctx.lineWidth = bright ? 9 : 4;
     ctx.shadowColor = '#ff0000'; ctx.shadowBlur = bright ? 25 : 8;
+    // the reflected beam is only shown in full when firing; its preview gets shorter during the round,
+    // so players must use "angle of incidence = angle of reflection" (secondary level)
+    var reach = bright ? 1400 : SJ.lerp(340, 70, st.elapsed / st.duration);
     ctx.beginPath(); ctx.moveTo(SRC_X + 20, b.sy); ctx.lineTo(M.x, M.y);
-    ctx.lineTo(M.x + b.rdx * 1400, M.y + b.rdy * 1400); ctx.stroke();
+    ctx.lineTo(M.x + b.rdx * reach, M.y + b.rdy * reach); ctx.stroke();
     ctx.shadowBlur = 0;
     // normal line
     var nx = -Math.sin(p.angle), ny = Math.cos(p.angle);
@@ -475,7 +484,6 @@ SJ.makeLight = function (seed, n, lang, duration) {
     ctx.strokeStyle = '#cfe8ff'; ctx.lineWidth = 12;
     ctx.beginPath(); ctx.moveTo(M.x - mx, M.y - my); ctx.lineTo(M.x + mx, M.y + my); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(M.x, M.y, 7, 0, Math.PI * 2); ctx.fill();
-    SJ.text(ctx, SJ.t(lang, 'incidence'), SJ.VW / 2, 860, 26, 'rgba(255,255,255,0.7)');
     p.pop.draw(ctx);
   };
   st.score = function (i) { return P[i].score; };

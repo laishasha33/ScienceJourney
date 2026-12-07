@@ -1,0 +1,85 @@
+// Look of the game: dark "science lab" theme, neon line icons, rank colours.
+// Used by main.js (menu, intro, side panels, results) and by the stages.
+var SJ = (typeof SJ !== 'undefined') ? SJ : {};
+SJ.UI = (function () {
+  var C = {
+    bg: '#060a17', bg2: '#0d1530', panel: 'rgba(14,22,46,0.88)', line: 'rgba(80,120,200,0.18)',
+    cyan: '#3be8ff', mag: '#ff4fd8', lime: '#a3ff4f', amber: '#ffc94a', red: '#ff5468',
+    text: '#e8f1ff', dim: '#8391b8'
+  };
+  var RANK_COLOR = { S: '#ffd84a', A: '#3be8ff', B: '#a3ff4f', C: '#9aa5c4' };
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  // Dark background with a faint grid and a slow scan line.
+  function grid(ctx, x, y, w, h, t, step) {
+    var g = ctx.createLinearGradient(x, y, x, y + h);
+    g.addColorStop(0, C.bg2); g.addColorStop(1, C.bg);
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    step = step || 48;
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var gx = x + ((t * 6) % step); gx < x + w; gx += step) { ctx.moveTo(gx, y); ctx.lineTo(gx, y + h); }
+    for (var gy = y; gy < y + h; gy += step) { ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); }
+    ctx.stroke();
+    var sy = y + ((t * 60) % h);
+    var sg = ctx.createLinearGradient(0, sy - 40, 0, sy);
+    sg.addColorStop(0, 'rgba(59,232,255,0)'); sg.addColorStop(1, 'rgba(59,232,255,0.06)');
+    ctx.fillStyle = sg; ctx.fillRect(x, sy - 40, w, 40);
+  }
+
+  function glowText(ctx, str, x, y, size, color, align, weight, blur) {
+    ctx.save();
+    ctx.shadowColor = color; ctx.shadowBlur = blur === undefined ? size * 0.45 : blur;
+    SJ.text(ctx, str, x, y, size, color, align, weight);
+    ctx.restore();
+  }
+
+  // Neon line icon for a stage, centred at (x, y), about s pixels wide.
+  function icon(ctx, key, x, y, s, color) {
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(s / 100, s / 100);
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.shadowColor = color; ctx.shadowBlur = 14;
+    ctx.beginPath();
+    if (key === 'vertebrate' || key === 'stage1') {              // fish skeleton: backbone + ribs
+      ctx.moveTo(-30, 0); ctx.lineTo(28, 0);
+      for (var k = -18; k <= 16; k += 11) { ctx.moveTo(k, 0); ctx.lineTo(k + 6, -18); ctx.moveTo(k, 0); ctx.lineTo(k + 6, 18); }
+      ctx.moveTo(-30, 0); ctx.lineTo(-46, -16); ctx.lineTo(-46, 16); ctx.closePath();
+      ctx.moveTo(50, 0); ctx.arc(38, 0, 12, 0, Math.PI * 2);
+      ctx.stroke(); ctx.beginPath(); ctx.arc(42, -3, 2.5, 0, Math.PI * 2); ctx.fill();
+    } else if (key === 'water') {                                // thermometer + steam
+      roundRect(ctx, -12, -44, 24, 64, 12); ctx.moveTo(10, 30); ctx.arc(0, 32, 14, 0, Math.PI * 2);
+      ctx.stroke(); ctx.beginPath(); ctx.arc(0, 32, 8, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(-3, -10, 6, 40);
+      ctx.beginPath();
+      for (var w = 0; w < 3; w++) { var wx = 28 + w * 12; ctx.moveTo(wx, 20); ctx.bezierCurveTo(wx - 8, 8, wx + 8, -4, wx, -16); }
+      ctx.stroke();
+    } else if (key === 'neutral' || key === 'stage2') {          // conical flask + a drop
+      ctx.moveTo(-10, -30); ctx.lineTo(-10, -8); ctx.lineTo(-34, 36); ctx.lineTo(34, 36); ctx.lineTo(10, -8); ctx.lineTo(10, -30);
+      ctx.moveTo(-16, -30); ctx.lineTo(16, -30); ctx.moveTo(-24, 18); ctx.lineTo(24, 18);
+      ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -56); ctx.quadraticCurveTo(8, -44, 0, -40); ctx.quadraticCurveTo(-8, -44, 0, -56); ctx.fill();
+    } else if (key === 'stage3') {                               // mirror, normal, incident + reflected ray
+      ctx.moveTo(-40, 34); ctx.lineTo(40, 34); ctx.stroke();
+      ctx.beginPath(); ctx.setLineDash([6, 7]); ctx.lineWidth = 3; ctx.moveTo(0, 30); ctx.lineTo(0, -40); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.lineWidth = 5; ctx.moveTo(-40, -34); ctx.lineTo(0, 30); ctx.lineTo(40, -34);
+      ctx.moveTo(40, -34); ctx.lineTo(26, -30); ctx.moveTo(40, -34); ctx.lineTo(38, -20); ctx.stroke();
+    } else if (key === 'rocket') {                               // rocket outline
+      ctx.moveTo(0, -48); ctx.quadraticCurveTo(22, -26, 16, 22); ctx.lineTo(-16, 22); ctx.quadraticCurveTo(-22, -26, 0, -48);
+      ctx.moveTo(-16, 6); ctx.lineTo(-30, 30); ctx.lineTo(-16, 26); ctx.moveTo(16, 6); ctx.lineTo(30, 30); ctx.lineTo(16, 26);
+      ctx.moveTo(8, -12); ctx.arc(0, -12, 8, 0, Math.PI * 2);
+      ctx.moveTo(-8, 30); ctx.lineTo(0, 46); ctx.lineTo(8, 30); ctx.stroke();
+    } else {                                                     // atom (logo / other stages)
+      ctx.ellipse(0, 0, 44, 16, 0, 0, Math.PI * 2);
+      ctx.moveTo(22, 38); ctx.ellipse(0, 0, 44, 16, Math.PI / 3, 0, Math.PI * 2);
+      ctx.moveTo(22, -38); ctx.ellipse(0, 0, 44, 16, -Math.PI / 3, 0, Math.PI * 2);
+      ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  return { C: C, RANK_COLOR: RANK_COLOR, roundRect: roundRect, grid: grid, glowText: glowText, icon: icon };
+})();
