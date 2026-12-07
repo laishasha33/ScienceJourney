@@ -1,13 +1,20 @@
-// 脊椎動物分類（中一）— Unit 3: the five vertebrate groups.
-// Specimen cards fall slowly (5–8 s from top to net), at most 3 on screen (4 in the second half).
-// ←→ moves the net. Catch ONLY animals of the TARGET group; the target changes every 15 s and the board is cleared.
-// Right catch: +10 (+5 combo from the 3rd in a row). Wrong catch: no points lost, the net freezes 1 s and the
-// game shows the right group (e.g. 「蝙蝠是哺乳類」). The hint (Y) shows the key features of the current target group.
+// 脊椎動物分類（中一）— Unit 3 (p.17: animals with / without a backbone; the five vertebrate groups).
+// ONE specimen card falls (about 3.8 s to the boxes at the start, 3.4 s at the end, if you leave it; user 7 Dec: 1.5× faster). ←→ moves it between 6 boxes:
+// 魚類 · 兩棲類 · 爬行類 · 鳥類 · 哺乳類 · 無脊椎動物. A drops it at once: the earlier, the bigger the SPEED bonus
+// (risk / reward). Easy animals first; trick animals (鯨, 蝙蝠, 企鵝, 海馬, 八爪魚…) come in later, +5 each.
+// No animal comes twice in one round; animals from the round before come last.
+// Right box: 10 + speed bonus (+5 trick) + combo / FEVER. Wrong box: no points lost, 1 s pause, the game names
+// the right group (e.g. 「蝙蝠是哺乳類」). The hint (Y) shows the features of every group.
 (function (SJ) {
-  var NET_Y = 800, NET_W = 170, NET_SPEED = 600, CARD_W = 168, CARD_H = 112;
-  var SWITCH = 15, FREEZE = 1.0, GROUND = 880;
-  var SPEED = [75, 125], GAP = [2.2, 1.5];                 // fall speed (px/s) and seconds between cards, start -> end
-  var GROUP_COLOR = { fish: '#3be8ff', amph: '#a3ff4f', rept: '#ffc94a', bird: '#ff9ff3', mamm: '#ff7a59' };
+  var LANES = ['fish', 'amph', 'rept', 'bird', 'mamm', 'inv'], LW = 800 / 6;
+  var TOP_Y = 252, BOX_Y = 748, CARD_W = 122, CARD_H = 112, LAND_Y = BOX_Y - CARD_H / 2 + 4;
+  var FALL = [117, 132], DROP_V = 1500, FREEZE = 1.0, NEXT_GAP = 0.35, REPEAT = 0.28, REPEAT_EVERY = 0.13;
+  var GROUP_COLOR = { fish: '#3be8ff', amph: '#a3ff4f', rept: '#ffc94a', bird: '#ff9ff3', mamm: '#ff7a59', inv: '#b8c2dd' };
+  // animals that many students put in the wrong group (English names from js/content.js)
+  var TRICK = ['Blue whale', 'Dolphin', 'Bat', 'Platypus', 'Seal', 'Pangolin', 'Penguin', 'Ostrich', 'Kiwi', 'Seahorse',
+               'Eel', 'Giant salamander', 'Axolotl', 'Newt', 'Sea turtle', 'Octopus', 'Cuttlefish', 'Starfish', 'Jellyfish'];
+  SJ.VERT_LANES = LANES;
+  SJ.isTrick = function (d) { return TRICK.indexOf(d.en) >= 0; };
 
   // ── Emoji-style pictures for animals with no emoji (or an emoji that older Macs / Windows cannot show).
   // Each is drawn in a 100 x 100 box around (0, 0): flat colours, dark outline, white eye — like an emoji.
@@ -163,119 +170,153 @@
     var g = SJ.t(lang, 'g_' + d.g);
     return lang === 'en' ? d.en + ' → ' + g : d[lang] + '是' + g;
   };
+  SJ.laneX = function (k) { return LW * (k + 0.5); };
+  var lastShown = [];                                   // animals of the round before (kept while the page is open)
 
   SJ.makeVertebrate = function (seed, n, lang, duration) {
     var r = SJ.rng(seed ^ 0x7e57ab1e);
-    // target order: the 5 groups shuffled, repeated, never the same group twice in a row
-    var order = [];
-    while (order.length < 30) {
-      var g = SJ.VERT_GROUPS.slice().sort(function () { return r() - 0.5; });
-      if (order.length && g[0] === order[order.length - 1]) g.reverse();
-      order = order.concat(g);
-    }
     var P = [];
     for (var i = 0; i < n; i++) {
-      P.push({ netX: 400, items: [], spawnT: 0.4, score: 0, streak: 0, wrongRow: 0, freeze: 0,
-               reveal: null, pop: new SJ.Popups(), last: null });
+      P.push({ card: null, gapT: 0.6, score: 0, streak: 0, wrongRow: 0, freeze: 0, reveal: null, pop: new SJ.Popups(),
+               recent: [], holdDir: 0, holdT: 0, boxFx: null, count: 0 });
     }
     var st = { elapsed: 0, duration: duration || 45, players: P };
     st.done = function () { return false; };
-    st.target = function () { return order[Math.floor(st.elapsed / SWITCH) % order.length]; };
-    st.hintKey = function () { return 'hint_' + st.target(); };
-    var lastTarget = order[0];
+    // level 1: easy animals · level 2: about half are trick animals · level 3: mostly trick animals, a bit faster
+    st.level = function () { return st.elapsed < 12 ? 1 : (st.elapsed < 27 ? 2 : 3); };
+    var TRICK_SHARE = [0, 0.45, 0.7];
 
-    // Half of the cards are the target group: a shuffled "bag" of 2 target + 2 other cards, refilled when empty,
-    // so every round gets about the same number of chances.
-    function pick(target, p) {
-      if (!p.bag || !p.bag.length) p.bag = [true, true, false, false].sort(function () { return r() - 0.5; });
-      var want = p.bag.pop(), d;
-      for (var tries = 0; tries < 20; tries++) {
-        d = SJ.VERTEBRATES[Math.floor(r() * SJ.VERTEBRATES.length)];
-        if ((d.g === target) === want && d !== p.last) break;
-      }
-      p.last = d;
+    // NO animal twice in one round (user, 7 Dec: 「請不要重複」). There are 44 animals; even a very fast player sees
+    // about 35 in 45 s. Animals from the previous round come last, so 再玩一次 shows new animals first.
+    var shown = [], avoid = lastShown.slice();
+    lastShown = shown;
+    function pick(p) {
+      var all = SJ.VERTEBRATES, wantTrick = r() < TRICK_SHARE[st.level() - 1];
+      if (all.every(function (d) { return shown.indexOf(d) >= 0; })) shown.length = 0;   // all 44 seen: start again
+      var last2 = p.recent.slice(-2).map(function (x) { return x.g; });
+      function fresh(d) { return shown.indexOf(d) < 0 && p.recent.indexOf(d) < 0; }
+      function notThree(d) { return !(last2.length === 2 && last2[0] === d.g && last2[1] === d.g); }   // not 3 of one group in a row
+      function wanted(d) { return SJ.isTrick(d) === wantTrick; }
+      function newToday(d) { return avoid.indexOf(d) < 0; }
+      var tiers = [
+        function (d) { return fresh(d) && wanted(d) && notThree(d) && newToday(d); },
+        function (d) { return fresh(d) && wanted(d) && notThree(d); },
+        function (d) { return fresh(d) && notThree(d); },
+        fresh
+      ], list = [];
+      for (var k = 0; k < tiers.length && !list.length; k++) list = all.filter(tiers[k]);
+      var d = list[Math.floor(r() * list.length)];
+      shown.push(d);
+      p.recent.push(d); if (p.recent.length > 5) p.recent.shift();
       return d;
+    }
+    function spawn(p) {
+      var d = pick(p), right = LANES.indexOf(d.g), lane;
+      do { lane = Math.floor(r() * LANES.length); } while (lane === right);   // never starts above the right box
+      p.card = { d: d, lane: lane, x: SJ.laneX(lane), y: TOP_Y, dropping: false, bonus: 0 };
+      p.count++;
+    }
+    // speed bonus if dropped now: 10 at the top, 0 at the boxes
+    st.speedBonus = function (c) { return Math.max(0, Math.round(10 * (1 - (c.y - TOP_Y) / (LAND_Y - TOP_Y)))); };
+
+    function move(p, dir) {
+      var c = p.card;
+      if (!c || c.dropping) return;
+      var k = Math.max(0, Math.min(LANES.length - 1, c.lane + dir));
+      if (k !== c.lane) { c.lane = k; SJ.sfx('move'); }
+    }
+
+    function land(p) {
+      var c = p.card, ok = LANES[c.lane] === c.d.g, x = SJ.laneX(c.lane);
+      if (ok) {
+        var trick = SJ.isTrick(c.d);
+        SJ.award(p, 10 + c.bonus + (trick ? 5 : 0), { x: x, y: BOX_Y - 70, color: GROUP_COLOR[c.d.g], perfect: trick || c.bonus >= 7,
+          label: c.bonus ? '⚡' : '', size: 36 });          // no 「陷阱題」 label (user, 7 Dec); the +5 stays
+        p.boxFx = { lane: c.lane, ok: true, t: 0.5 };
+        p.gapT = NEXT_GAP;
+      } else {
+        SJ.oops(p);
+        p.freeze = FREEZE;
+        p.reveal = { text: SJ.vertAnswer(c.d, lang), t: FREEZE + 0.5 };
+        p.boxFx = { lane: LANES.indexOf(c.d.g), ok: false, wrong: c.lane, t: FREEZE + 0.5 };
+        p.gapT = FREEZE;
+      }
+      p.card = null;
     }
 
     st.update = function (dt, inputs) {
       st.elapsed += dt;
-      var f = st.elapsed / st.duration, target = st.target();
-      if (target !== lastTarget) {                     // new target: clear the board so no card changes meaning mid-air
-        lastTarget = target; SJ.sfx('switch');
-        P.forEach(function (p) { p.items = []; p.spawnT = 0.8; p.pop.add(SJ.t(lang, 'newTarget'), 400, 300, GROUP_COLOR[target], 44); });
-      }
+      var f = st.elapsed / st.duration;
       P.forEach(function (p, i) {
         var inp = inputs[i];
         p.pop.update(dt);
         if (p.reveal) { p.reveal.t -= dt; if (p.reveal.t <= 0) p.reveal = null; }
+        if (p.boxFx) { p.boxFx.t -= dt; if (p.boxFx.t <= 0) p.boxFx = null; }
         if (p.freeze > 0) p.freeze = Math.max(0, p.freeze - dt);
-        else p.netX = Math.max(NET_W / 2, Math.min(SJ.VW - NET_W / 2, p.netX + inp.x * NET_SPEED * dt));
-        // new specimen cards
-        p.spawnT -= dt;
-        if (p.spawnT <= 0 && p.items.length < (f < 0.5 ? 3 : 4)) {
-          p.spawnT = SJ.lerp(GAP[0], GAP[1], f);
-          var x, lastX = p.items.length ? p.items[p.items.length - 1].x : -999;
-          for (var tries = 0; tries < 10; tries++) { x = 110 + r() * 580; if (Math.abs(x - lastX) > CARD_W + 20) break; }
-          p.items.push({ d: pick(target, p), x: x, y: 120, vy: SJ.lerp(SPEED[0], SPEED[1], f) + r() * 15 });
-        }
-        for (var k = p.items.length - 1; k >= 0; k--) {
-          var it = p.items[k];
-          it.y += it.vy * dt;
-          var caught = it.y + CARD_H / 2 >= NET_Y - 20 && it.y < NET_Y + 30 && Math.abs(it.x - p.netX) < NET_W / 2 + 30;
-          if (caught) {
-            p.items.splice(k, 1);
-            if (it.d.g === target) {
-              p.streak++; p.wrongRow = 0;
-              var pts = 10 + SJ.comboBonus(p.streak);
-              p.score += pts;
-              p.pop.add('+' + pts, p.netX, NET_Y - 70, '#a3ff4f', 40);
-              SJ.sfx('ok', p.streak);
-            } else {
-              p.streak = 0; p.wrongRow++; p.freeze = FREEZE;
-              p.reveal = { text: SJ.vertAnswer(it.d, lang), t: FREEZE + 0.4 };
-              SJ.sfx('bad');
-            }
-          } else if (it.y - CARD_H / 2 > GROUND) {
-            p.items.splice(k, 1);
-            if (it.d.g === target) p.streak = 0;         // missed one: the combo ends, no points lost
-          }
-        }
+        if (!p.card) { p.gapT -= dt; if (p.gapT <= 0 && p.freeze <= 0) spawn(p); return; }
+        // ←→: one box per press; holding the stick / D-pad repeats
+        if (inp.left) move(p, -1);
+        if (inp.right) move(p, 1);
+        var held = inp.x > 0.6 ? 1 : (inp.x < -0.6 ? -1 : 0);
+        if (held !== p.holdDir) { p.holdDir = held; p.holdT = 0; }
+        else if (held) { p.holdT += dt; if (p.holdT > REPEAT) { p.holdT -= REPEAT_EVERY; move(p, held); } }
+        var c = p.card;
+        if (inp.aPressed && !c.dropping) { c.dropping = true; c.bonus = st.speedBonus(c); SJ.sfx('drop'); }
+        c.x += (SJ.laneX(c.lane) - c.x) * Math.min(1, dt * 18);
+        c.y += (c.dropping ? DROP_V : SJ.lerp(FALL[0], FALL[1], f)) * dt;
+        if (c.y >= LAND_Y) { c.y = LAND_Y; c.x = SJ.laneX(c.lane); land(p); }
       });
     };
 
-    function card(ctx, it, lang) {
-      var x = it.x - CARD_W / 2, y = it.y - CARD_H / 2;
-      ctx.fillStyle = 'rgba(16,26,54,0.95)';
-      SJ.UI.roundRect(ctx, x, y, CARD_W, CARD_H, 14); ctx.fill();
-      ctx.strokeStyle = 'rgba(200,220,255,0.55)'; ctx.lineWidth = 2; ctx.stroke();
-      if (it.d.e.charAt(0) === '#') SJ.drawAnimal(ctx, it.d.e.slice(1), it.x, it.y - 14, 84);
-      else SJ.emoji(ctx, it.d.e, it.x, it.y - 14, 54);
-      SJ.fitText(ctx, it.d[lang], it.x, it.y + 34, CARD_W - 14, 24, '#e8f1ff');
+    function card(ctx, c, lang) {
+      var x = c.x - CARD_W / 2, y = c.y - CARD_H / 2;
+      ctx.save(); ctx.shadowColor = '#3be8ff'; ctx.shadowBlur = 14;
+      ctx.fillStyle = 'rgba(16,26,54,0.97)'; SJ.UI.roundRect(ctx, x, y, CARD_W, CARD_H, 14); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(200,220,255,0.8)'; ctx.lineWidth = 2; SJ.UI.roundRect(ctx, x, y, CARD_W, CARD_H, 14); ctx.stroke();
+      if (c.d.e.charAt(0) === '#') SJ.drawAnimal(ctx, c.d.e.slice(1), c.x, c.y - 14, 74);
+      else SJ.emoji(ctx, c.d.e, c.x, c.y - 14, 50);
+      SJ.fitText(ctx, c.d[lang], c.x, c.y + 36, CARD_W - 10, 24, '#e8f1ff');
     }
 
     st.draw = function (ctx, i) {
-      var p = P[i], target = st.target(), col = GROUP_COLOR[target];
-      SJ.UI.grid(ctx, 0, 80, SJ.VW, SJ.VH - 80, st.elapsed, 50);
-      p.items.forEach(function (it) { card(ctx, it, lang); });   // cards slide out from under the banner
-      // target banner + time until the target changes
-      ctx.fillStyle = '#070b19'; ctx.fillRect(0, 80, SJ.VW, 96);
-      SJ.text(ctx, SJ.t(lang, 'target'), 120, 128, 26, '#8391b8');
-      SJ.UI.glowText(ctx, SJ.t(lang, 'g_' + target), 430, 126, 52, col);
-      var left = 1 - (st.elapsed % SWITCH) / SWITCH;
-      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(0, 172, SJ.VW, 4);
-      ctx.fillStyle = col; ctx.fillRect(0, 172, SJ.VW * left, 4);
-      // floor + net
-      ctx.strokeStyle = 'rgba(59,232,255,0.35)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(SJ.VW, GROUND); ctx.stroke();
-      if (p.freeze > 0) ctx.globalAlpha = 0.45 + 0.3 * Math.sin(st.elapsed * 25);
-      ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 18; ctx.strokeStyle = col; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.moveTo(p.netX - NET_W / 2, NET_Y - 20);
-      ctx.quadraticCurveTo(p.netX, NET_Y + 60, p.netX + NET_W / 2, NET_Y - 20); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(p.netX - NET_W / 2 - 6, NET_Y - 20); ctx.lineTo(p.netX + NET_W / 2 + 6, NET_Y - 20); ctx.stroke();
-      ctx.restore(); ctx.globalAlpha = 1;
+      var p = P[i], t = st.elapsed, c = p.card;
+      SJ.UI.grid(ctx, 0, 80, SJ.VW, SJ.VH - 80, t, 50);
+      // task line
+      ctx.fillStyle = 'rgba(6,10,23,0.92)'; ctx.fillRect(0, 80, SJ.VW, 104);
+      SJ.fitText(ctx, SJ.t(lang, 'vertTask'), 400, 116, 740, 30, '#e8f1ff');
+      SJ.fitText(ctx, SJ.tA(lang, 'vertSub'), 400, 156, 740, 22, '#ffc94a', 'center', '600');
+      // lanes: faint columns, the card's column lights up
+      LANES.forEach(function (g, k) {
+        var x0 = LW * k, on = c && c.lane === k;
+        ctx.fillStyle = on ? 'rgba(59,232,255,0.10)' : (k % 2 ? 'rgba(255,255,255,0.025)' : 'rgba(255,255,255,0)');
+        ctx.fillRect(x0, 184, LW, BOX_Y - 184);
+      });
+      // boxes
+      LANES.forEach(function (g, k) {
+        var x0 = LW * k + 5, w = LW - 10, col = GROUP_COLOR[g], fx = p.boxFx, on = c && c.lane === k;
+        var flashOk = fx && fx.ok && fx.lane === k, right = fx && !fx.ok && fx.lane === k, wrong = fx && !fx.ok && fx.wrong === k;
+        ctx.save();
+        if (on || flashOk || right) { ctx.shadowColor = right ? '#a3ff4f' : col; ctx.shadowBlur = 24; }
+        ctx.fillStyle = flashOk ? col : (wrong ? 'rgba(255,84,104,0.55)' : (right && Math.sin(t * 20) > 0 ? 'rgba(163,255,79,0.6)' : 'rgba(14,22,46,0.95)'));
+        SJ.UI.roundRect(ctx, x0, BOX_Y, w, 142, 14); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = col; ctx.lineWidth = on ? 5 : 3; SJ.UI.roundRect(ctx, x0, BOX_Y, w, 142, 14); ctx.stroke();
+        SJ.fitText(ctx, SJ.t(lang, 'g_' + g), x0 + w / 2, BOX_Y + 66, w - 12, 26, flashOk ? '#060a17' : col);
+      });
+      if (c) {
+        // drop guide + the speed bonus you would get right now
+        ctx.setLineDash([8, 10]); ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(SJ.laneX(c.lane), c.y + CARD_H / 2 + 6); ctx.lineTo(SJ.laneX(c.lane), BOX_Y - 6); ctx.stroke(); ctx.setLineDash([]);
+        card(ctx, c, lang);
+        if (!c.dropping) {
+          var sb = st.speedBonus(c);
+          if (sb > 0) SJ.UI.glowText(ctx, '⚡+' + sb, c.x, c.y - CARD_H / 2 - 22, 26, '#ffc94a', 'center', '800', 8);
+        }
+      }
       if (p.reveal) {
-        ctx.fillStyle = 'rgba(160,20,50,0.94)'; SJ.UI.roundRect(ctx, 70, 430, SJ.VW - 140, 90, 16); ctx.fill();
-        SJ.fitText(ctx, p.reveal.text, 400, 475, SJ.VW - 180, 40, '#fff');
+        ctx.fillStyle = 'rgba(160,20,50,0.94)'; SJ.UI.roundRect(ctx, 70, 420, SJ.VW - 140, 90, 16); ctx.fill();
+        SJ.fitText(ctx, p.reveal.text, 400, 465, SJ.VW - 180, 40, '#fff');
       }
       p.pop.draw(ctx);
     };

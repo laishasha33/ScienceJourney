@@ -17,6 +17,8 @@
     var st = { elapsed: 0, duration: duration || 45, players: P };
     st.done = function () { return false; };
     st.placeOf = function (i) { return SJ.PLACES[P[i].place % SJ.PLACES.length]; };
+    // level = the strongest gravity reached so far: Moon 1, Mars 2, Earth 3
+    st.level = function (i) { return Math.min(3, P[i || 0].place + 1); };
 
     function restart(p, nextPlace) {
       if (nextPlace) { p.place++; p.padX = newPad(); }
@@ -45,16 +47,14 @@
           var onPad = Math.abs(p.x - p.padX) <= PAD_W / 2, slow = p.vy <= SAFE;
           if (onPad && slow) {
             var perfect = p.vy <= PERFECT;
-            p.streak++; p.wrongRow = 0;
-            var pts = (perfect ? 30 : 20) + SJ.comboBonus(p.streak);
-            p.score += pts; p.phase = 'landed'; p.timer = LANDED;
-            p.pop.add('+' + pts + ' ' + SJ.t(lang, perfect ? 'perfectLand' : 'landed'), p.x, GROUND - 140, '#a3ff4f', 38);
-            SJ.sfx(perfect ? 'perfect' : 'ok', p.streak);
+            SJ.award(p, perfect ? 30 : 20, { x: p.x, y: GROUND - 140, color: perfect ? '#ffd84a' : '#a3ff4f', perfect: perfect,
+              size: 36, label: SJ.t(lang, perfect ? 'perfectLand' : 'landed') });
+            p.phase = 'landed'; p.timer = LANDED;
           } else {
-            p.streak = 0; p.wrongRow++;
+            SJ.oops(p, 16);
+            if (SJ.FX) SJ.FX.burst(p.x, GROUND - 30, '#ff922b', 30);
             p.phase = 'crash'; p.timer = FREEZE;
             p.reveal = { text: SJ.t(lang, slow ? 'offPad' : 'tooFast'), t: FREEZE };
-            SJ.sfx('bad');
           }
           p.vy = 0;
         }

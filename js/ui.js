@@ -83,3 +83,43 @@ SJ.UI = (function () {
 
   return { C: C, RANK_COLOR: RANK_COLOR, roundRect: roundRect, grid: grid, glowText: glowText, icon: icon };
 })();
+
+// Game-feel effects shared by every stage: sparks, screen shake and a colour flash.
+// Stages call SJ.FX.burst(x, y, colour) in their own 800 x 900 coordinates; main.js updates and draws them.
+SJ.FX = (function () {
+  var parts = [], shakeT = 0, shakeA = 0, flashT = 0, flashC = '#fff', low = false, MAX = 260;
+  function burst(x, y, color, n) {
+    n = low ? Math.ceil((n || 20) / 3) : (n || 20);
+    for (var i = 0; i < n && parts.length < MAX; i++) {
+      var a = Math.random() * Math.PI * 2, v = 120 + Math.random() * 380;
+      parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, t: 0,
+                   life: 0.45 + Math.random() * 0.5, s: 4 + Math.random() * 6, c: color || '#a3ff4f' });
+    }
+  }
+  function shake(a) { shakeA = Math.max(shakeA * (shakeT > 0 ? 1 : 0), a || 8); shakeT = 0.28; }
+  function flash(color) { flashC = color || '#fff'; flashT = 0.22; }
+  function update(dt) {
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var p = parts[i];
+      p.t += dt; p.vy += 700 * dt; p.vx *= 0.98; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.t >= p.life) parts.splice(i, 1);
+    }
+    shakeT = Math.max(0, shakeT - dt); flashT = Math.max(0, flashT - dt);
+  }
+  function draw(ctx) {
+    parts.forEach(function (p) {
+      ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
+      ctx.fillStyle = p.c; ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+    });
+    if (flashT > 0) { ctx.globalAlpha = flashT / 0.22 * 0.35; ctx.fillStyle = flashC; ctx.fillRect(0, 0, SJ.VW || 800, SJ.VH || 900); }
+    ctx.globalAlpha = 1;
+  }
+  function offset() {
+    if (shakeT <= 0) return [0, 0];
+    var k = shakeA * shakeT / 0.28;
+    return [(Math.random() * 2 - 1) * k, (Math.random() * 2 - 1) * k];
+  }
+  return { burst: burst, shake: shake, flash: flash, update: update, draw: draw, offset: offset,
+           clear: function () { parts = []; shakeT = 0; flashT = 0; },
+           setLow: function (v) { low = !!v; }, count: function () { return parts.length; } };
+})();

@@ -14,9 +14,12 @@
   var S = {
     screen: 'menu', focus: 0, langIdx: 0,     // focus: -1 = language buttons, 0.. = stage cards
     stageIdx: 0, stage: null, timer: 0, score: 0, rank: 'C', place: 0, top: [],
-    fact: null, newHigh: false, doneDelay: 0, hintT: 0, lastBeep: 99
+    fact: null, newHigh: false, doneDelay: 0, hintT: 0, lastBeep: 99,
+    barIdx: 0,                                // on the top bar: 0-2 = languages, 3 = music on/off
+    resIdx: 0,                                // results: 0 = play again, 1 = choose another mission
+    banner: null, lastLevel: 1, lastFever: false, rush: false, musicT: 0
   };
-  var hit = { langs: [], cards: [] };         // clickable areas, filled while drawing the menu
+  var hit = { langs: [], cards: [], music: null, res: [] };   // clickable areas, filled while drawing
 
   function lang() { return LANGS[S.langIdx]; }
   function T(k) { return SJ.btn(SJ.t(lang(), k)); }     // {A} / {Y} -> the right button names
@@ -37,17 +40,25 @@
     if (!document.fullscreenElement) { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {}); }
     else if (document.exitFullscreen) document.exitFullscreen();
   }
-  window.addEventListener('keydown', function (e) { if (e.code === 'KeyF') toggleFull(); });
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'KeyF') toggleFull();
+    if (e.code === 'KeyM') SJ.Music.toggle();               // teacher: music off / on
+  });
   canvas.addEventListener('dblclick', toggleFull);
 
   // Mouse / touch on the menu: click a language button or a stage card.
   canvas.addEventListener('click', function (e) {
-    if (S.screen !== 'menu') return;
     var x = e.clientX, y = e.clientY;
     function inside(r) { return r && x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
+    if (S.screen === 'results') {
+      hit.res.forEach(function (r, k) { if (inside(r)) { S.resIdx = k; confirmResults(); } });
+      return;
+    }
+    if (S.screen !== 'menu') return;
+    if (inside(hit.music)) { S.focus = -1; S.barIdx = 3; SJ.Music.toggle(); SJ.sfx('move'); return; }
     var picked = -1;
     hit.langs.forEach(function (r, k) { if (inside(r)) picked = k; });
-    if (picked >= 0) { S.langIdx = picked; S.focus = -1; SJ.sfx('move'); return; }
+    if (picked >= 0) { S.langIdx = picked; S.barIdx = picked; S.focus = -1; SJ.sfx('move'); return; }
     hit.cards.forEach(function (r, k) { if (inside(r)) { S.focus = k; startStage(k); } });
   });
 
@@ -66,6 +77,8 @@
     S.stageIdx = k;
     S.stage = def.make((Date.now() & 0x7fffffff) || 1, 1, lang(), def.time);
     S.screen = 'intro'; S.timer = INTRO_TIME; S.doneDelay = 0; S.hintT = 0; S.lastBeep = 99;
+    S.banner = null; S.lastLevel = 1; S.lastFever = false; S.rush = false; S.resIdx = 0;
+    SJ.FX.clear();
     SJ.sfx('select');
   }
   function endStage() {
@@ -79,10 +92,16 @@
     S.newHigh = S.place === 1;
     var facts = SJ.FACTS.filter(function (f) { return f.stage === k; });
     S.fact = facts[Math.floor(Math.random() * facts.length)] || null;
-    S.screen = 'results'; S.timer = RESULTS_TIME;
+    S.screen = 'results'; S.timer = RESULTS_TIME; S.resIdx = 0; S.musicT = 2.2;
+    SJ.Music.play(null); SJ.Music.duck(false);
     SJ.sfx(S.newHigh ? 'record' : 'end');
   }
-  function toMenu() { S.screen = 'menu'; S.focus = Math.max(0, Math.min(S.stageIdx, SJ.STAGES.length - 1)); }
+  function toMenu() { S.screen = 'menu'; S.focus = Math.max(0, Math.min(S.stageIdx, SJ.STAGES.length - 1)); SJ.Music.duck(false); }
+  function confirmResults() {
+    if (S.timer > RESULTS_TIME - 1) return;                   // ignore the press that ended the game
+    if (S.resIdx === 0) startStage(S.stageIdx); else { SJ.sfx('select'); toMenu(); }
+  }
+  function showBanner(text, color, size) { S.banner = { text: text, color: color, size: size || 64, t: 0 }; }
 
   // Both controllers (and all keyboard keys) control the single player.
   function combined() {
@@ -103,43 +122,61 @@
     if (back && S.screen !== 'menu') { toMenu(); return; }
     if (S.screen === 'menu') {
       var before = S.focus + ':' + S.langIdx;
-      if (S.focus === -1) {                                   // on the language buttons
-        if (p.left) S.langIdx = Math.max(0, S.langIdx - 1);
-        if (p.right) S.langIdx = Math.min(LANGS.length - 1, S.langIdx + 1);
-        if (p.down || p.aPressed || back) S.focus = 0;
+      SJ.Music.play('menu');
+      if (S.focus === -1) {                                   // on the top bar: 3 languages, then music on/off
+        if (p.left) S.barIdx = Math.max(0, S.barIdx - 1);
+        if (p.right) S.barIdx = Math.min(LANGS.length, S.barIdx + 1);
+        if (S.barIdx < LANGS.length) S.langIdx = S.barIdx;
+        if (p.aPressed && S.barIdx === LANGS.length) SJ.Music.toggle();
+        else if (p.down || p.aPressed || back) S.focus = 0;
       } else {
         var n = SJ.STAGES.length, c = cols(), row = Math.floor(S.focus / c), lastRow = Math.floor((n - 1) / c);
         if (p.left && S.focus % c > 0) S.focus--;
         if (p.right && S.focus % c < c - 1 && S.focus + 1 < n) S.focus++;
-        if (p.up) S.focus = row > 0 ? S.focus - c : -1;       // top row: up goes to the language buttons
+        if (p.up) { S.focus = row > 0 ? S.focus - c : -1; S.barIdx = S.langIdx; }   // top row: up goes to the top bar
         if (p.down && row < lastRow) S.focus = Math.min(n - 1, S.focus + c);
         if (p.aPressed) { startStage(S.focus); return; }
       }
-      if (before !== S.focus + ':' + S.langIdx) SJ.sfx('move');
+      if (before !== S.focus + ':' + S.langIdx || p.left || p.right) SJ.sfx('move');
     } else if (S.screen === 'intro') {
       if (p.aPressed && S.timer > 3) S.timer = 3;
       S.timer -= dt;
       var beat = Math.ceil(S.timer);
-      if (S.timer <= 3 && beat !== S.lastBeep && beat > 0) { S.lastBeep = beat; SJ.sfx('count'); }
-      if (S.timer <= 0) { S.screen = 'play'; S.timer = SJ.STAGES[S.stageIdx].time; S.lastBeep = 99; SJ.sfx('go'); }
+      if (S.timer <= 3 && beat !== S.lastBeep && beat > 0) { S.lastBeep = beat; SJ.sfx('count'); SJ.Music.play(null); }
+      if (S.timer <= 0) { S.screen = 'play'; S.timer = SJ.STAGES[S.stageIdx].time; S.lastBeep = 99; SJ.sfx('go'); SJ.Music.play('play'); }
     } else if (S.screen === 'play') {
       // the hint pauses the game while it is on screen (A or the hint button closes it early)
       if (S.hintT > 0) {
         S.hintT = Math.max(0, S.hintT - dt);
         if (p.aPressed || p.hintPressed) S.hintT = 0;
+        SJ.Music.duck(S.hintT > 0);
         return;
       }
-      if (p.hintPressed) { S.hintT = HINT_TIME; SJ.sfx('hint'); return; }
+      if (p.hintPressed) { S.hintT = HINT_TIME; SJ.sfx('hint'); SJ.Music.duck(true); return; }
       S.timer -= dt;
       var secs = Math.ceil(S.timer);
       if (secs <= 5 && secs > 0 && secs !== S.lastBeep) { S.lastBeep = secs; SJ.sfx('tick'); }
       S.stage.update(dt, [p]);
+      SJ.FX.update(dt);
+      if (S.banner) { S.banner.t += dt; if (S.banner.t > 1.6) S.banner = null; }
+      // banners: harder level, FEVER, last 10 seconds
+      var def = SJ.STAGES[S.stageIdx], pl = stagePlayer();
+      var lv = S.stage.level ? S.stage.level(0) : 1;
+      if (lv > S.lastLevel) { S.lastLevel = lv; showBanner('LEVEL ' + lv, def.color || C.cyan); SJ.sfx('levelup'); }
+      var fev = SJ.fever(pl);
+      if (fev && !S.lastFever) { showBanner(T('fever'), C.mag, 70); SJ.FX.flash(C.mag); }
+      S.lastFever = fev; SJ.Music.setFever(fev);
+      if (S.timer <= 10 && !S.rush) { S.rush = true; showBanner(T('last10'), C.red, 56); SJ.sfx('rush'); }
+      SJ.Music.setRush(S.rush);
       if (S.stage.done()) S.doneDelay += dt; else S.doneDelay = 0;
       if (S.timer <= 0 || S.doneDelay > 2) endStage();
     } else if (S.screen === 'results') {
       S.timer -= dt;
+      if (S.musicT > 0) { S.musicT -= dt; if (S.musicT <= 0) SJ.Music.play('menu'); }
+      if (p.left && S.resIdx > 0) { S.resIdx = 0; SJ.sfx('move'); }
+      if (p.right && S.resIdx < 1) { S.resIdx = 1; SJ.sfx('move'); }
       if (S.timer <= 0) { toMenu(); S.langIdx = 0; }         // visitor walked away: back to 繁體中文
-      else if (p.aPressed && S.timer < RESULTS_TIME - 1.5) { SJ.sfx('select'); toMenu(); }
+      else if (p.aPressed) confirmResults();
     }
   }
 
@@ -191,8 +228,8 @@
   // Language buttons (top-right): 繁體中文 · English · 简体中文, all visible.
   // Controller: ↑ to reach them, ←→ switches the language at once, ↓ or A goes back to the stages.
   function drawLangBar() {
-    var bw = sz(150), bh = sz(48), gap = sz(8), lf = S.focus === -1;
-    var total = LANGS.length * bw + (LANGS.length - 1) * gap, x0 = W - total - sz(24), y = sz(20);
+    var bw = sz(150), mw = sz(110), bh = sz(48), gap = sz(8), lf = S.focus === -1;
+    var total = LANGS.length * bw + LANGS.length * gap + mw, x0 = W - total - sz(24), y = sz(20);
     if (lf) { ctx.save(); ctx.shadowColor = C.cyan; ctx.shadowBlur = 16; ctx.strokeStyle = C.cyan; ctx.lineWidth = 3; rr(x0 - 6, y - 6, total + 12, bh + 12, sz(16)); ctx.stroke(); ctx.restore(); }
     hit.langs = [];
     LANGS.forEach(function (l, k) {
@@ -202,6 +239,12 @@
       SJ.text(ctx, LANG_LABEL[l], x + bw / 2, y + bh / 2, sz(22), on ? C.bg : C.text);
       hit.langs.push([x, y, bw, bh]);
     });
+    // music on / off (controller: ↑ to the bar, → to the end, A)
+    var mx = x0 + LANGS.length * (bw + gap), mon = SJ.Music.enabled(), cur = lf && S.barIdx === LANGS.length;
+    ctx.fillStyle = mon ? 'rgba(163,255,79,0.18)' : 'rgba(255,255,255,0.06)'; rr(mx, y, mw, bh, sz(12)); ctx.fill();
+    ctx.strokeStyle = cur ? C.lime : (mon ? 'rgba(163,255,79,0.7)' : 'rgba(255,255,255,0.25)'); ctx.lineWidth = cur ? 3 : 1.5; ctx.stroke();
+    SJ.fitText(ctx, T(mon ? 'musicOn' : 'musicOff'), mx + mw / 2, y + bh / 2, mw - sz(10), sz(22), mon ? C.lime : C.dim);
+    hit.music = [mx, y, mw, bh];
   }
 
   function drawIntro() {
@@ -218,6 +261,7 @@
       SJ.fitText(ctx, T(def.keys), W / 2, y, maxW, sz(34), C.amber); y += sz(56);
     }
     SJ.text(ctx, 'B ' + def.rank[0] + '    A ' + def.rank[1] + '    S ' + def.rank[2], W / 2, y, sz(26), C.dim, 'center', '700'); y += sz(44);
+    SJ.fitText(ctx, T('feverHow'), W / 2, y, maxW, sz(26), C.mag, 'center', '700'); y += sz(40);
     SJ.text(ctx, T('hintHow'), W / 2, y, sz(24), C.dim, 'center', '500');
     if (S.timer > 3) {
       ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 5);
@@ -236,10 +280,25 @@
     var s = Math.min(W / SJ.VW, H / SJ.VH), fw = SJ.VW * s, fx = (W - fw) / 2, fy = (H - SJ.VH * s) / 2;
     var p0 = stagePlayer(), score = S.stage.score(0), secs = Math.max(0, Math.ceil(S.timer));
     var struggling = (p0.wrongRow || 0) >= 2 && S.hintT <= 0;
+    var fev = SJ.fever(p0), sh = SJ.FX.offset();
     ctx.save();
     ctx.translate(fx, fy); ctx.scale(s, s);
     ctx.beginPath(); ctx.rect(0, 0, SJ.VW, SJ.VH); ctx.clip();
+    ctx.save(); ctx.translate(sh[0], sh[1]);
     S.stage.draw(ctx, 0);
+    SJ.FX.draw(ctx);
+    ctx.restore();
+    if (fev) {                                                 // FEVER: pulsing magenta frame
+      ctx.save(); ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 10); ctx.strokeStyle = C.mag; ctx.lineWidth = 10;
+      ctx.shadowColor = C.mag; ctx.shadowBlur = 30; ctx.strokeRect(5, 85, SJ.VW - 10, SJ.VH - 90); ctx.restore();
+    }
+    if (S.banner) {                                            // LEVEL / FEVER / last 10 s
+      var bt = S.banner.t, sc = bt < 0.18 ? 0.5 + bt / 0.18 * 0.6 : (bt < 0.3 ? 1.1 - (bt - 0.18) / 0.12 * 0.1 : 1);
+      ctx.globalAlpha = bt > 1.2 ? Math.max(0, 1 - (bt - 1.2) / 0.4) : 1;
+      ctx.fillStyle = 'rgba(6,10,23,0.75)'; ctx.fillRect(0, 380, SJ.VW, 110);
+      UI.glowText(ctx, S.banner.text, 400, 435, S.banner.size * sc, S.banner.color, 'center', '800');
+      ctx.globalAlpha = 1;
+    }
     // top bar inside the play area
     ctx.fillStyle = 'rgba(6,10,23,0.97)'; ctx.fillRect(0, 0, SJ.VW, 80);
     ctx.fillStyle = def.color || C.cyan; ctx.fillRect(0, 78, SJ.VW, 2);
@@ -247,6 +306,7 @@
     SJ.text(ctx, secs + 's', SJ.VW - 20, 40, 34, secs <= 10 ? C.red : C.text, 'right', '800');
     var combo = p0.streak || 0;
     if (struggling) { ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 6); SJ.fitText(ctx, T('needHint'), 400, 40, 360, 26, C.amber); ctx.globalAlpha = 1; }
+    else if (fev) UI.glowText(ctx, 'FEVER ×2  ·  COMBO ' + combo, 400, 40, 28, C.mag, 'center', '800', 12);
     else if (combo >= 2) UI.glowText(ctx, 'COMBO ×' + combo, 400, 40, 30, C.amber, 'center', '800', 12);
     else SJ.text(ctx, T('hintBtn'), 400, 40, 22, C.dim, 'center', '600');
     // hint box (asked for with the hint button)
@@ -277,7 +337,8 @@
     SJ.text(ctx, T('score'), cx, H * Y[1], 22 * u, C.dim, 'center', '700');
     UI.glowText(ctx, String(score), cx, H * Y[2], 76 * u, C.cyan, 'center', '800');
     SJ.text(ctx, 'COMBO', cx, H * Y[3], 22 * u, C.dim, 'center', '700');
-    if (combo >= 2) UI.glowText(ctx, '×' + combo, cx, H * Y[4], 56 * u, C.amber, 'center', '800');
+    if (fev) UI.glowText(ctx, '×' + combo + ' FEVER', cx, H * Y[4], 44 * u, C.mag, 'center', '800');
+    else if (combo >= 2) UI.glowText(ctx, '×' + combo, cx, H * Y[4], 56 * u, C.amber, 'center', '800');
     else SJ.text(ctx, '×' + combo, cx, H * Y[4], 56 * u, 'rgba(255,255,255,0.25)', 'center', '800');
     var rank = SJ.rank(score, def.rank), rc = UI.RANK_COLOR[rank];
     SJ.text(ctx, T('rankL'), cx, H * Y[5], 22 * u, C.dim, 'center', '700');
@@ -312,16 +373,16 @@
   function drawResults() {
     var def = SJ.STAGES[S.stageIdx], L = lang(), t = now(), col = def.color || C.cyan;
     UI.grid(ctx, 0, 0, W, H, t, sz(64));
-    UI.icon(ctx, def.key, W / 2, H * 0.09, sz(90), col);
-    SJ.fitText(ctx, T(def.key), W / 2, H * 0.19, W * 0.9, sz(50), col);
-    SJ.text(ctx, T('rankL'), W / 2, H * 0.27, sz(24), C.dim, 'center', '700');
+    UI.icon(ctx, def.key, W / 2, H * 0.065, sz(76), col);
+    SJ.fitText(ctx, T(def.key), W / 2, H * 0.145, W * 0.9, sz(46), col);
+    SJ.text(ctx, T('rankL'), W / 2, H * 0.21, sz(22), C.dim, 'center', '700');
     var pulse = 1 + 0.04 * Math.sin(t * 4);
-    UI.glowText(ctx, S.rank, W / 2, H * 0.39, sz(190 * pulse), UI.RANK_COLOR[S.rank], 'center', '800');
-    SJ.text(ctx, T('score') + '  ' + S.score, W / 2, H * 0.52, sz(56), C.text, 'center', '800');
-    if (S.place) UI.glowText(ctx, T('place').replace('{N}', S.place) + (S.newHigh ? '  🏆 ' + T('newHigh') : ''), W / 2, H * 0.6, sz(34), C.lime, 'center', '800', 10);
-    else SJ.text(ctx, T('notTop'), W / 2, H * 0.6, sz(30), C.dim, 'center', '600');
+    UI.glowText(ctx, S.rank, W / 2, H * 0.305, sz(160 * pulse), UI.RANK_COLOR[S.rank], 'center', '800');
+    SJ.text(ctx, T('score') + '  ' + S.score, W / 2, H * 0.415, sz(52), C.text, 'center', '800');
+    if (S.place) UI.glowText(ctx, T('place').replace('{N}', S.place) + (S.newHigh ? '  🏆 ' + T('newHigh') : ''), W / 2, H * 0.485, sz(32), C.lime, 'center', '800', 10);
+    else SJ.text(ctx, T('notTop'), W / 2, H * 0.485, sz(28), C.dim, 'center', '600');
     // today's top 5 in a row
-    var bw = sz(150), gap = sz(14), x0 = W / 2 - (5 * bw + 4 * gap) / 2, y = H * 0.67;
+    var bw = sz(150), gap = sz(14), x0 = W / 2 - (5 * bw + 4 * gap) / 2, y = H * 0.535;
     for (var k = 0; k < 5; k++) {
       var me = S.place === k + 1, x = x0 + k * (bw + gap);
       ctx.fillStyle = me ? 'rgba(59,232,255,0.22)' : 'rgba(255,255,255,0.05)'; rr(x, y, bw, sz(54), sz(10)); ctx.fill();
@@ -331,18 +392,30 @@
     if (S.fact) {
       var lines = wrapLines('💡 ' + T('funFact') + '  ' + S.fact[L], sz(26), W * 0.74);
       var lh = sz(34), boxH = lines.length * lh + sz(20);
-      ctx.fillStyle = 'rgba(255,255,255,0.06)'; rr(W * 0.12, H * 0.76, W * 0.76, boxH, sz(14)); ctx.fill();
-      lines.forEach(function (ln, k) { SJ.text(ctx, ln, W / 2, H * 0.76 + sz(10) + lh * (k + 0.5), sz(26), C.text, 'center', '500'); });
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; rr(W * 0.12, H * 0.635, W * 0.76, boxH, sz(14)); ctx.fill();
+      lines.forEach(function (ln, k) { SJ.text(ctx, ln, W / 2, H * 0.635 + sz(10) + lh * (k + 0.5), sz(26), C.text, 'center', '500'); });
     }
-    SJ.text(ctx, T('backMenu') + '   (' + T('backIn') + ' ' + Math.ceil(S.timer) + ')', W / 2, H * 0.92, sz(26), C.text, 'center', '600');
-    SJ.text(ctx, T('learnMore'), W / 2, H * 0.965, sz(22), C.dim, 'center', '500');
+    // play again (default) / choose another mission — ←→ and A, or tap
+    hit.res = [];
+    var ow = sz(300), oh = sz(64), og = sz(30), ox = W / 2 - ow - og / 2, oy = H * 0.885;
+    [T('replay'), T('otherStage')].forEach(function (label, k) {
+      var x = ox + k * (ow + og), on = S.resIdx === k;
+      ctx.save();
+      if (on) { ctx.shadowColor = k ? C.cyan : C.lime; ctx.shadowBlur = 22; }
+      ctx.fillStyle = on ? (k ? C.cyan : C.lime) : 'rgba(255,255,255,0.06)'; rr(x, oy - oh / 2, ow, oh, sz(16)); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = k ? C.cyan : C.lime; ctx.lineWidth = 2; rr(x, oy - oh / 2, ow, oh, sz(16)); ctx.stroke();
+      SJ.fitText(ctx, (k ? '' : '↻ ') + label, x + ow / 2, oy, ow - sz(20), sz(30), on ? C.bg : C.text);
+      hit.res.push([x, oy - oh / 2, ow, oh]);
+    });
+    SJ.text(ctx, T('resultsHelp') + '   ·   ' + T('backIn') + ' ' + Math.ceil(S.timer), W / 2, H * 0.955, sz(20), C.dim, 'center', '500');
   }
 
   // Slow computer? Glow effects (shadowBlur) are the most expensive part of drawing. If the game runs below
   // about 35 frames per second for 3 seconds, switch them off for the rest of the session.
   var slowT = 0, lowFx = /[?&]lowfx=1/.test(location.search);
   function lowEffects() {
-    lowFx = true; ctx.shadowBlur = 0;
+    lowFx = true; ctx.shadowBlur = 0; SJ.FX.setLow(true);
     try { Object.defineProperty(ctx, 'shadowBlur', { get: function () { return 0; }, set: function () {} }); } catch (e) {}
   }
   if (lowFx) lowEffects();

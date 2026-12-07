@@ -414,7 +414,16 @@ SJ.makeLight = function (seed, n, lang, duration) {
   for (var i = 0; i < n; i++) P.push({ angle: Math.PI / 4, idx: 0, score: 0, streak: 0, wrongRow: 0, pop: new Popups(), fire: 0, cool: 0 });
   var st = { elapsed: 0, duration: duration || 60, targets: targets };
   st.done = function () { return false; };
-  var SRC_X = 40, TR = 36;
+  var SRC_X = 40, TR = 36, BULL = 13;
+  // level 1 (first 2 targets): the whole reflected beam is shown, to learn how it moves.
+  // level 2: the preview gets shorter with every hit (use i = r). level 3 (from the 7th hit): the target drifts.
+  st.level = function (i) { var k = P[i || 0].idx; return k < 2 ? 1 : (k < 6 ? 2 : 3); };
+  st.targetPos = function (p) {
+    var tg = targets[p.idx];
+    if (p.idx < 6) return tg;
+    return { x: Math.max(90, Math.min(760, tg.x + 46 * Math.sin(st.elapsed * 0.9))), y: Math.max(200, Math.min(830, tg.y + 34 * Math.cos(st.elapsed * 0.7))) };
+  };
+  st.reach = function (p) { return p.idx < 2 ? 1400 : Math.max(80, 320 - (p.idx - 2) * 32); };
 
   function srcY() { return M.y + 230 * Math.sin(st.elapsed * 0.7); }
   function beam(p) {
@@ -432,19 +441,17 @@ SJ.makeLight = function (seed, n, lang, duration) {
       p.pop.update(dt);
       p.fire = Math.max(0, p.fire - dt); p.cool = Math.max(0, p.cool - dt);
       if (inp.aPressed && p.cool <= 0) {
-        var b = beam(p), tg = targets[p.idx];
+        var b = beam(p), tg = st.targetPos(p);
         var hit = SJ.rayPointDist(M.x, M.y, b.rdx, b.rdy, tg.x, tg.y);
         p.fire = 0.3; p.cool = 0.45;
         if (hit && hit.d < TR + 6) {
-          p.streak++; p.wrongRow = 0;
-          var pts = 20 + SJ.comboBonus(p.streak);
-          p.score += pts; p.idx++;
-          p.pop.add('+' + pts + ' ' + SJ.t(lang, 'hit'), tg.x, tg.y - 40, '#a3ff4f', 38);
-          SJ.sfx('ok', p.streak);
+          var bull = hit.d < BULL;                                    // through the centre: BULLSEYE +10
+          SJ.award(p, bull ? 30 : 20, { x: tg.x, y: tg.y - 40, color: bull ? '#ffd84a' : '#a3ff4f', perfect: bull, size: 36,
+            label: SJ.t(lang, bull ? 'bullseye' : 'hit') });
+          p.idx++;
         } else {
-          p.streak = 0; p.wrongRow++;
+          SJ.oops(p, 6);
           p.pop.add(SJ.t(lang, 'miss'), tg.x, tg.y - 40, '#ffc94a', 34);   // no points lost
-          SJ.sfx('bad');
         }
       }
     });
@@ -453,7 +460,7 @@ SJ.makeLight = function (seed, n, lang, duration) {
   st.draw = function (ctx, i) {
     var p = P[i];
     SJ.UI.grid(ctx, 0, 80, SJ.VW, SJ.VH - 80, st.elapsed, 50);
-    var b = beam(p), tg = targets[p.idx];
+    var b = beam(p), tg = st.targetPos(p);
     // target
     var pulse = 1 + 0.08 * Math.sin(st.elapsed * 6);
     ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(tg.x, tg.y, TR * pulse, 0, Math.PI * 2); ctx.fill();
@@ -470,7 +477,7 @@ SJ.makeLight = function (seed, n, lang, duration) {
     ctx.shadowColor = '#ff0000'; ctx.shadowBlur = bright ? 25 : 8;
     // the reflected beam is only shown in full when firing; its preview gets shorter during the round,
     // so players must use "angle of incidence = angle of reflection" (secondary level)
-    var reach = bright ? 1400 : SJ.lerp(340, 70, st.elapsed / st.duration);
+    var reach = bright ? 1400 : st.reach(p);
     ctx.beginPath(); ctx.moveTo(SRC_X + 20, b.sy); ctx.lineTo(M.x, M.y);
     ctx.lineTo(M.x + b.rdx * reach, M.y + b.rdy * reach); ctx.stroke();
     ctx.shadowBlur = 0;
@@ -484,6 +491,7 @@ SJ.makeLight = function (seed, n, lang, duration) {
     ctx.strokeStyle = '#cfe8ff'; ctx.lineWidth = 12;
     ctx.beginPath(); ctx.moveTo(M.x - mx, M.y - my); ctx.lineTo(M.x + mx, M.y + my); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(M.x, M.y, 7, 0, Math.PI * 2); ctx.fill();
+    if (p.idx < 2) SJ.fitText(ctx, SJ.t(lang, 'lightPractice'), 400, 116, 740, 24, '#ffc94a', 'center', '600');
     p.pop.draw(ctx);
   };
   st.score = function (i) { return P[i].score; };

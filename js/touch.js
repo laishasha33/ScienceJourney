@@ -35,12 +35,12 @@ SJ.Touch = (function () {
 
   function active() { return forced || (touchScreen && SJ.Input.padCount() === 0); }
 
-  // Show or hide every half second; the D-pad and A only appear outside the menu
-  // (in the menu, students tap a card directly).
+  // Show or hide every half second; the D-pad and A only appear during the intro and the game
+  // (in the menu students tap a card, on the results screen they tap 再玩一次 / 其他任務 directly).
   function refresh() {
     var on = active(), screen = window.SJ_STATE ? window.SJ_STATE.screen : 'menu';
     root.style.display = on ? 'block' : 'none';
-    root.className = screen === 'menu' ? 'in-menu' : '';
+    root.className = screen === 'menu' || screen === 'results' ? 'in-menu' : '';
   }
   setInterval(refresh, 500);
   refresh();

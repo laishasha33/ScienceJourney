@@ -2,9 +2,13 @@
 // A flask holds an acid (or an alkali) with universal indicator. → drips sodium hydroxide (alkali), ← drips
 // hydrochloric acid. Tap = one drop, hold = a stream. A = test the pH. The pH number is hidden until you test:
 // judge by the colour (green = pH 7, neutral). Near pH 7 the colour changes very fast, like a real titration.
-// pH 6.5–7.5: perfect +20 · pH 6–8: +10 · otherwise no points lost, 1 s pause, the real pH is shown, keep going.
+// pH 6.5–7.5: perfect +20 · pH 6–8: +10 · plus a SPEED bonus (up to +10, shrinks over 7 s per flask: pour fast and
+// risk overshooting, or go drop by drop) · combo / FEVER. Otherwise no points lost, 1 s pause, the real pH is shown.
+// Levels: flasks 1–3 start close to neutral; from flask 4 they start further away; from flask 7 the colour chart
+// is hidden (remember: green = pH 7).
 (function (SJ) {
-  var DROP = 0.4, W = 4, STREAM_AFTER = 0.35, STREAM_RATE = 10, FALL = 0.28, FREEZE = 1.0;
+  var DROP = 0.4, W = 4, STREAM_AFTER = 0.35, STREAM_RATE = 10, FALL = 0.28, FREEZE = 1.0, SPEED_T = 7;
+  var START = [[8, 3], [11, 4], [13, 4]];                          // per level: start between a and a + b units away
   var BUR_L = 352, BUR_R = 448, TIP_Y = 330, SURFACE_Y = 520;
 
   // pH from the amount of extra alkali x (negative = extra acid). Steep near 0, like a titration curve.
@@ -21,19 +25,20 @@
 
   SJ.makeNeutral = function (seed, n, lang, duration) {
     var r = SJ.rng(seed ^ 0x9a11);
-    function newFlask() {
-      var acid = r() < 0.6;
-      // start between 10 and 16 units away; the drop grid always passes within ±0.2 of exact neutral
-      return (acid ? -1 : 1) * (10 + 6 * r());
-    }
     var P = [];
-    for (var i = 0; i < n; i++) {
-      var x0 = newFlask();
-      P.push({ x: x0, startAcid: x0 < 0, drops: [], holdL: 0, holdR: 0, streamT: 0, score: 0, streak: 0,
-               wrongRow: 0, freeze: 0, reveal: null, pop: new SJ.Popups(), shown: SJ.phOf(x0), flasks: 0 });
-    }
     var st = { elapsed: 0, duration: duration || 60, players: P };
     st.done = function () { return false; };
+    st.level = function (i) { var f = P[i || 0].flasks; return f < 3 ? 1 : (f < 6 ? 2 : 3); };
+    function newFlask(lv) {
+      var acid = r() < 0.6, a = START[(lv || 1) - 1];
+      return (acid ? -1 : 1) * (a[0] + a[1] * r());
+    }
+    for (var i = 0; i < n; i++) {
+      var x0 = newFlask(1);
+      P.push({ x: x0, startAcid: x0 < 0, drops: [], holdL: 0, holdR: 0, streamT: 0, score: 0, streak: 0,
+               wrongRow: 0, freeze: 0, reveal: null, pop: new SJ.Popups(), shown: SJ.phOf(x0), flasks: 0, flaskT: 0 });
+    }
+    st.speedBonus = function (i) { return Math.max(0, Math.round(10 * (1 - P[i || 0].flaskT / SPEED_T))); };
     st.ph = function (i) { return SJ.phOf(P[i].x); };
 
     function addDrop(p, side) { p.drops.push({ side: side, t: 0 }); }
@@ -46,6 +51,7 @@
         if (p.reveal) { p.reveal.t -= dt; if (p.reveal.t <= 0) p.reveal = null; }
         if (p.freeze > 0) p.freeze = Math.max(0, p.freeze - dt);
         var can = p.freeze <= 0;
+        if (can) p.flaskT += dt;
         // ← acid, → alkali: one drop on press, then a stream while held
         var dirs = [['L', -1, inp.left, inp.x < -0.5], ['R', 1, inp.right, inp.x > 0.5]];
         dirs.forEach(function (d) {
@@ -71,17 +77,15 @@
         if (inp.aPressed && can) {
           var g = SJ.phGrade(ph), txt = 'pH ' + ph.toFixed(1);
           if (g) {
-            p.streak++; p.wrongRow = 0; p.flasks++;
-            var pts = (g === 2 ? 20 : 10) + SJ.comboBonus(p.streak);
-            p.score += pts;
-            p.pop.add(txt + '  +' + pts, 400, 300, '#a3ff4f', 40);
-            p.pop.add(SJ.t(lang, g === 2 ? 'perfectN' : 'goodN'), 400, 350, '#ffffff', 32);
-            SJ.sfx(g === 2 ? 'perfect' : 'ok', p.streak);
-            p.x = newFlask(); p.drops = []; p.startAcid = p.x < 0; p.shown = SJ.phOf(p.x);
+            var sb = st.speedBonus(i);
+            SJ.award(p, (g === 2 ? 20 : 10) + sb, { x: 400, y: 330, color: SJ.phColor(ph), perfect: g === 2, size: 40,
+              label: txt });
+            p.pop.add(SJ.t(lang, g === 2 ? 'perfectN' : 'goodN') + (sb ? '  ⚡+' + sb : ''), 400, 380, '#ffffff', 30);
+            p.flasks++;
+            p.x = newFlask(st.level(i)); p.drops = []; p.startAcid = p.x < 0; p.shown = SJ.phOf(p.x); p.flaskT = 0;
           } else {
-            p.streak = 0; p.wrongRow++; p.freeze = FREEZE;
+            SJ.oops(p); p.freeze = FREEZE;
             p.reveal = { text: txt + '：' + SJ.t(lang, ph < 7 ? 'stillAcid' : 'tooAlkali'), t: FREEZE + 0.6 };
-            SJ.sfx('bad');
           }
         }
       });
@@ -103,11 +107,18 @@
       // task + indicator colour chart
       ctx.fillStyle = 'rgba(6,10,23,0.9)'; ctx.fillRect(0, 80, SJ.VW, 96);
       SJ.fitText(ctx, SJ.tA(lang, 'neutralTask'), 400, 104, 720, 28, '#e8f1ff');
-      for (var k = 0; k <= 14; k++) {
-        ctx.fillStyle = SJ.PH_COLORS[k]; ctx.fillRect(130 + k * 36, 128, 36, 22);
-        if (k % 7 === 0) SJ.text(ctx, String(k), 148 + k * 36, 164, 16, '#8391b8', 'center', '500');
-      }
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.strokeRect(130 + 7 * 36, 126, 36, 26);
+      if (st.level(i) < 3) {
+        for (var k = 0; k <= 14; k++) {
+          ctx.fillStyle = SJ.PH_COLORS[k]; ctx.fillRect(130 + k * 36, 128, 36, 22);
+          if (k % 7 === 0) SJ.text(ctx, String(k), 148 + k * 36, 164, 16, '#8391b8', 'center', '500');
+        }
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.strokeRect(130 + 7 * 36, 126, 36, 26);
+      } else SJ.fitText(ctx, SJ.t(lang, 'chartHidden'), 400, 146, 720, 24, '#ff4fd8', 'center', '700');
+      // speed bonus for this flask: shrinks over 7 s
+      var sb = st.speedBonus(i);
+      ctx.fillStyle = 'rgba(255,255,255,0.1)'; SJ.UI.roundRect(ctx, 590, 400, 170, 22, 11); ctx.fill();
+      if (sb > 0) { ctx.fillStyle = '#ffc94a'; SJ.UI.roundRect(ctx, 590, 400, 170 * (1 - p.flaskT / SPEED_T), 22, 11); ctx.fill(); }
+      SJ.text(ctx, '⚡ ' + SJ.t(lang, 'speedB') + ' +' + sb, 675, 380, 22, sb ? '#ffc94a' : '#56607e', 'center', '800');
       burette(ctx, BUR_L, SJ.t(lang, 'hcl'), '#ff6b81', p.holdL > 0);
       burette(ctx, BUR_R, SJ.t(lang, 'naoh'), '#6ea8ff', p.holdR > 0);
       // conical flask

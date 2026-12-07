@@ -1,16 +1,18 @@
-// 水的三態（中一）— Unit 2: heating-curve lab.
-// → heat, ← cool (the longer you hold, the faster the temperature changes), A = submit the sample.
-// Tasks: reach a STATE (冰 / 水 / 水汽), or a STATE + TEMPERATURE (within ±5 °C; within ±2 °C = precise, +20).
+// 水的三態（中一）— Unit 2: the heating curve as a game ("heating-curve run").
+// The temperature–time graph scrolls to the left. ↑ (or →) heats the sample, ↓ (or ←) cools it; the longer you
+// hold, the faster the temperature changes. GATES come from the right: each one needs a state (冰 / 水 / 水汽)
+// AND a temperature band. Steer the line through the gap: +10, through the middle +5 more (then combo / FEVER).
 // Real physics from the textbook graph: at 0 °C (melting point) and 100 °C (boiling point) the temperature
-// STAYS PUT while the state changes; you must keep heating (or cooling) to finish the change.
-// A live temperature–time graph shows those flat parts. Wrong submit: no points lost, 1 s pause, the game
-// shows "now" vs "target".
+// STAYS PUT while the state changes — the line goes flat — so you must start heating (or cooling) early.
+// Missing a gate: no points lost, no pause; the game shows "now" vs "needed". Gates come faster and narrower.
 (function (SJ) {
-  var RATE_MIN = 15, RATE_MAX = 70, RAMP = 0.9, CHANGE = 0.6, TMIN = -30, TMAX = 130, FREEZE = 1.0;
+  var RATE_MIN = 15, RATE_MAX = 50, RAMP = 0.9, CHANGE = 0.6, TMIN = -30, TMAX = 130, FREEZE = 1.0;
   var STATE_KEYS = ['ice', 'liquid', 'vapour'];
   var STATE_COLOR = ['#9be7ff', '#3b8bff', '#e8f1ff'];
 
   // Move the sample's temperature. b = {T, s, prog, hold, dir}; dir = +1 heat, -1 cool, 0 nothing.
+  // The rate grows from 15 to 50 °C/s while the button is held, and starts slow again after each change of state
+  // (so players can stop inside a band just above 100 °C or below 0 °C; tested with a 0.3 s reaction delay).
   // Returns 'melt' | 'freeze' | 'boil' | 'condense' when the state changes, otherwise null.
   SJ.waterHeat = function (b, dir, dt) {
     if (dir !== b.dir) { b.dir = dir; b.hold = 0; b.prog = 0; }   // changing direction cancels a half-done change
@@ -20,7 +22,7 @@
     if (dir > 0) {
       if ((b.s === 0 && b.T >= 0) || (b.s === 1 && b.T >= 100)) {   // at the melting / boiling point
         b.prog += dt / CHANGE;
-        if (b.prog >= 1) { b.prog = 0; b.s++; return b.s === 1 ? 'melt' : 'boil'; }
+        if (b.prog >= 1) { b.prog = 0; b.hold = 0; b.s++; return b.s === 1 ? 'melt' : 'boil'; }
         return null;
       }
       var up = b.T + rate * dt;
@@ -30,7 +32,7 @@
     } else {
       if ((b.s === 2 && b.T <= 100) || (b.s === 1 && b.T <= 0)) {    // at the condensing / freezing point
         b.prog += dt / CHANGE;
-        if (b.prog >= 1) { b.prog = 0; b.s--; return b.s === 1 ? 'condense' : 'freeze'; }
+        if (b.prog >= 1) { b.prog = 0; b.hold = 0; b.s--; return b.s === 1 ? 'condense' : 'freeze'; }
         return null;
       }
       var down = b.T - rate * dt;
@@ -51,172 +53,190 @@
 
   SJ.makeWater = function (seed, n, lang, duration) {
     var r = SJ.rng(seed ^ 0x3a7e);
-    function newTask(b) {
-      var t;
-      if (r() < 0.5) {                                   // a different state
-        var s; do { s = Math.floor(r() * 3); } while (s === b.s);
-        t = { s: s };
-      } else {                                           // a state + temperature
-        // never the current state AND temperature (at least 15 °C away); limited tries so it can never hang
-        for (var tries = 0; tries < 40 && !t; tries++) {
-          var band = r();
-          var s2 = band < 0.6 ? 1 : (band < 0.8 ? 0 : 2);
-          var T = s2 === 1 ? 10 + 5 * Math.floor(r() * 17) : (s2 === 0 ? -25 + 5 * Math.floor(r() * 5) : 105 + 5 * Math.floor(r() * 5));
-          if (s2 !== b.s || Math.abs(T - b.T) >= 15) t = { s: s2, T: T };
-        }
-        if (!t) t = { s: b.s === 1 ? 2 : 1 };
+    var PEN_X = 230, GX0 = 60, GX1 = 790, GY0 = 200, GY1 = 840, V = [120, 165];
+    var FIRST = 3.2, GAP = [3.4, 2.3], HW = [14, 11, 8], MARGIN = [0.75, 0.6, 0.45];
+    var st = { elapsed: 0, duration: duration || 45, dist: 0 };
+    st.done = function () { return false; };
+    st.level = function () { var f = st.elapsed / st.duration; return f < 0.3 ? 1 : (f < 0.65 ? 2 : 3); };
+    function speed() { return SJ.lerp(V[0], V[1], st.elapsed / st.duration); }
+
+    // seconds needed to get from (state s, temperature T) into gate g, holding the right button all the way
+    SJ.waterTravel = function (s, T, g) {
+      var b = { T: T, s: s, prog: 0, hold: 0, dir: 0 }, dt = 1 / 60;
+      for (var k = 0; k < 60 * 8; k++) {
+        if (b.s === g.s && b.T >= g.lo + 1 && b.T <= g.hi - 1) return k * dt;
+        var up = b.s < g.s || (b.s === g.s && b.T < g.lo + 1);
+        SJ.waterHeat(b, up ? 1 : -1, dt);
       }
-      return t;
+      return 99;
+    };
+    function band(s, lv, mid) {
+      var hw = HW[lv - 1];
+      if (s === 0) return { s: 0, lo: -15 - hw * 0.7, hi: -15 + hw * 0.7 };
+      if (s === 2) return { s: 2, lo: 115 - hw * 0.7, hi: 115 + hw * 0.7 };
+      return { s: 1, lo: mid - hw, hi: mid + hw };
     }
+    // a new gate that a quick player can reach from the middle of the previous one
+    function nextGate(prev, gapT) {
+      var lv = st.level(), best = null;
+      for (var tries = 0; tries < 30; tries++) {
+        var s = r() < 0.55 ? [0, 1, 2].filter(function (x) { return x !== prev.s; })[Math.floor(r() * 2)] : prev.s;
+        var mid = 3 + HW[lv - 1] + r() * (94 - 2 * HW[lv - 1]);
+        var g = band(s, lv, Math.round(mid));
+        var pm = (prev.lo + prev.hi) / 2, gm = (g.lo + g.hi) / 2;
+        if (g.s === prev.s && Math.abs(gm - pm) < 25) continue;                    // must be a real change
+        var need = SJ.waterTravel(prev.s, pm, g);
+        if (need <= gapT - MARGIN[lv - 1]) { best = g; break; }
+        if (!best || need < best.need) { best = g; best.need = need; }
+      }
+      return best;
+    }
+
     var P = [];
     for (var i = 0; i < n; i++) {
       var b = { T: 20, s: 1, prog: 0, hold: 0, dir: 0 };
-      P.push({ b: b, task: null, score: 0, streak: 0, wrongRow: 0, freeze: 0, reveal: null,
-               pop: new SJ.Popups(), hist: [], histT: 0 });
-      P[i].task = newTask(b);
+      P.push({ b: b, score: 0, streak: 0, wrongRow: 0, reveal: null, pop: new SJ.Popups(), hist: [], gates: [],
+               passed: 0, missed: 0 });
     }
-    var st = { elapsed: 0, duration: duration || 45, players: P };
-    st.done = function () { return false; };
+    // the same gates for every player: first a warm-water gate, then boiling, then random
+    var gates = [];
+    function addGate() {
+      var last = gates[gates.length - 1], g;
+      if (!last) g = Object.assign(band(1, 1, 62), { d: FIRST * V[0] });
+      else {
+        var gapT = SJ.lerp(GAP[0], GAP[1], st.elapsed / st.duration);
+        g = gates.length === 1 ? band(2, 1) : nextGate(last, gapT);
+        g.d = last.d + gapT * speed(); g.gap = gapT;
+      }
+      g.mid = (g.lo + g.hi) / 2;
+      gates.push(g);
+    }
+    while (gates.length < 3) addGate();
+    st.gates = gates;
 
     function label(s, T) { return (T === undefined ? '' : Math.round(T) + '°C ') + SJ.t(lang, STATE_KEYS[s]); }
+    function range(g) { return SJ.t(lang, STATE_KEYS[g.s]) + ' ' + Math.round(g.lo) + '~' + Math.round(g.hi) + '°C'; }
+    st.nextGate = function (i) {
+      for (var k = 0; k < gates.length; k++) if (!(P[i || 0].gates[k])) return gates[k];
+      return null;
+    };
 
     st.update = function (dt, inputs) {
       st.elapsed += dt;
+      st.dist += speed() * dt;
+      while (gates[gates.length - 1].d - st.dist < GX1 - PEN_X + 400) addGate();
       P.forEach(function (p, i) {
         var inp = inputs[i], b = p.b;
         p.pop.update(dt);
         if (p.reveal) { p.reveal.t -= dt; if (p.reveal.t <= 0) p.reveal = null; }
-        var dir = 0;
-        if (p.freeze > 0) p.freeze = Math.max(0, p.freeze - dt);
-        else dir = inp.x > 0.5 ? 1 : (inp.x < -0.5 ? -1 : 0);
+        var heat = inp.x > 0.5 || inp.y < -0.5, cool = inp.x < -0.5 || inp.y > 0.5;
+        var dir = heat && !cool ? 1 : (cool && !heat ? -1 : 0);
         var change = SJ.waterHeat(b, dir, dt);
-        if (change) p.pop.add(SJ.t(lang, change), 250, 300, dir > 0 ? '#ff9f43' : '#7fd8ff', 40);
-        // graph samples
-        p.histT += dt;
-        if (p.histT >= 0.1) { p.histT = 0; p.hist.push({ T: b.T, s: b.s }); if (p.hist.length > 120) p.hist.shift(); }
-        if (inp.aPressed && p.freeze <= 0) {
-          var ok = SJ.waterCheck(b, p.task);
+        if (change) { p.pop.add(SJ.t(lang, change) + '!', PEN_X + 90, gy(b.T) - 40, dir > 0 ? '#ff9f43' : '#7fd8ff', 30); SJ.sfx('switch'); }
+        p.hist.push({ d: st.dist, T: b.T, s: b.s });
+        while (p.hist.length && st.dist - p.hist[0].d > PEN_X - GX0 + 10) p.hist.shift();
+        // a gate reaches the line
+        gates.forEach(function (g, k) {
+          if (p.gates[k] || st.dist < g.d) return;
+          var ok = b.s === g.s && b.T >= g.lo && b.T <= g.hi;
           if (ok) {
-            p.streak++; p.wrongRow = 0;
-            var pts = (ok === 2 ? 20 : 10) + SJ.comboBonus(p.streak);
-            p.score += pts;
-            p.pop.add('+' + pts + (ok === 2 ? ' ' + SJ.t(lang, 'precise') : ''), 400, 210, '#a3ff4f', 40);
-            SJ.sfx(ok === 2 ? 'perfect' : 'ok', p.streak);
-            p.task = newTask(b);
+            var precise = Math.abs(b.T - g.mid) <= (g.hi - g.lo) * 0.18;
+            SJ.award(p, precise ? 15 : 10, { x: PEN_X + 60, y: gy(b.T) - 30, color: '#a3ff4f', perfect: precise,
+              label: precise ? SJ.t(lang, 'precise') : '', size: 34 });
+            p.passed++;
           } else {
-            p.streak = 0; p.wrongRow++; p.freeze = FREEZE;
-            p.reveal = { text: SJ.t(lang, 'now') + ' ' + label(b.s, b.T) + '  →  ' + SJ.t(lang, 'goal') + ' ' + label(p.task.s, p.task.T), t: FREEZE + 0.6 };
-            SJ.sfx('bad');
+            SJ.oops(p, 7); p.missed++;
+            p.reveal = { text: SJ.t(lang, 'now') + ' ' + label(b.s, b.T) + '  →  ' + SJ.t(lang, 'need') + ' ' + range(g), t: 1.6 };
           }
-        }
+          p.gates[k] = ok ? 1 : -1;
+        });
       });
     };
 
-    var GX = 70, GY = 660, GW = 660, GH = 190;                     // graph box
-    function gy(T) { return GY + GH - (T - TMIN) / (TMAX - TMIN) * GH; }
-    var TX = 610, TY0 = 240, TY1 = 570;                            // thermometer
-    function ty(T) { return TY1 - (T - TMIN) / (TMAX - TMIN) * (TY1 - TY0); }
+    function gy(T) { return GY1 - (T - TMIN) / (TMAX - TMIN) * (GY1 - GY0); }
+    function gxOf(d) { return PEN_X + (d - st.dist); }
+    var STATE_LINE = ['#bdf0ff', '#3b8bff', '#ffffff'];
 
-    function drawBeaker(ctx, p) {
-      var b = p.b, x = 160, y = 290, w = 180, h = 230, t = st.elapsed;
-      // contents
-      ctx.save(); ctx.beginPath(); ctx.rect(x + 4, y, w - 8, h - 4); ctx.clip();
-      if (b.s === 0 || (b.s === 1 && b.dir < 0 && b.prog > 0)) {   // ice cubes
-        ctx.globalAlpha = b.s === 0 ? 1 - (b.dir > 0 ? b.prog * 0.6 : 0) : b.prog;
-        ctx.fillStyle = '#bdf0ff'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-        [[20, 160], [80, 165], [130, 158], [45, 110], [105, 112]].forEach(function (c) {
-          SJ.UI.roundRect(ctx, x + c[0], y + c[1], 46, 46, 8); ctx.fill(); ctx.stroke();
-        });
-        ctx.globalAlpha = 1;
-      }
-      if (b.s === 1 || (b.s === 0 && b.dir > 0 && b.prog > 0) || (b.s === 2 && b.dir < 0 && b.prog > 0)) {   // water
-        var level = b.s === 1 ? 0.7 : 0.7 * b.prog;
-        if (b.s === 1 && b.dir > 0 && b.prog > 0) level = 0.7 * (1 - b.prog * 0.5);
-        var top = y + h - h * level;
-        ctx.fillStyle = 'rgba(59,139,255,0.75)';
-        ctx.beginPath(); ctx.moveTo(x, top);
-        for (var k = 0; k <= w; k += 10) ctx.lineTo(x + k, top + Math.sin(t * 4 + k / 15) * 3);
-        ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
-        if (b.T > 70 && b.s === 1) {                               // bubbles when it gets hot
-          ctx.fillStyle = 'rgba(255,255,255,0.7)';
-          var nb = Math.round((b.T - 70) / 6);
-          for (var q = 0; q < nb; q++) { var bx = x + 20 + ((q * 53) % (w - 40)), by = y + h - ((t * 120 + q * 37) % (h * level)); ctx.beginPath(); ctx.arc(bx, by, 4 + (q % 3), 0, Math.PI * 2); ctx.fill(); }
-        }
-      }
+    function stateIcon(ctx, s, x, y, k) {                     // small drawn icons: ice cube / drop / steam
+      ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.lineWidth = 3;
+      if (s === 0) { ctx.fillStyle = '#bdf0ff'; ctx.strokeStyle = '#fff'; SJ.UI.roundRect(ctx, -12, -12, 24, 24, 5); ctx.fill(); ctx.stroke(); }
+      else if (s === 1) { ctx.fillStyle = '#3b8bff'; ctx.beginPath(); ctx.moveTo(0, -15); ctx.quadraticCurveTo(13, 2, 0, 13); ctx.quadraticCurveTo(-13, 2, 0, -15); ctx.fill(); }
+      else { ctx.strokeStyle = '#e8f1ff'; for (var w = -1; w <= 1; w++) { ctx.beginPath(); ctx.moveTo(w * 9, 13); ctx.bezierCurveTo(w * 9 - 7, 4, w * 9 + 7, -4, w * 9, -13); ctx.stroke(); } }
       ctx.restore();
-      if (b.s === 2 || (b.s === 1 && b.dir > 0 && b.prog > 0)) {   // steam rising out of the beaker
-        ctx.fillStyle = 'rgba(232,241,255,0.55)';
-        for (var s = 0; s < 9; s++) {
-          var sx = x + 30 + ((s * 41) % (w - 60)) + Math.sin(t * 2 + s) * 10, sy = y + h - 30 - ((t * 90 + s * 47) % (h + 60));
-          ctx.beginPath(); ctx.arc(sx, sy, 14 + (s % 3) * 5, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-      // glass
-      ctx.strokeStyle = 'rgba(220,235,255,0.9)'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(x - 8, y - 10); ctx.lineTo(x, y); ctx.lineTo(x, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y); ctx.stroke();
-      // heater (flame) or cooler (ice bath) under the beaker
-      var hx = x + w / 2, hy = y + h + 40;
-      ctx.fillStyle = '#2a3558'; ctx.fillRect(x - 10, y + h + 70, w + 20, 14);
-      if (b.dir > 0) {
-        var fl = 34 + Math.sin(t * 30) * 6;
-        ctx.save(); ctx.shadowColor = '#ff9f43'; ctx.shadowBlur = 25;
-        ctx.fillStyle = '#4dabf7'; ctx.beginPath(); ctx.moveTo(hx - 16, hy + 26); ctx.quadraticCurveTo(hx, hy - fl, hx + 16, hy + 26); ctx.fill();
-        ctx.fillStyle = '#ff9f43'; ctx.beginPath(); ctx.moveTo(hx - 9, hy + 26); ctx.quadraticCurveTo(hx, hy - fl * 0.6, hx + 9, hy + 26); ctx.fill();
-        ctx.restore();
-        SJ.text(ctx, SJ.t(lang, 'heat'), hx + 120, hy + 10, 26, '#ff9f43');
-      } else if (b.dir < 0) {
-        ctx.save(); ctx.shadowColor = '#7fd8ff'; ctx.shadowBlur = 20; ctx.strokeStyle = '#7fd8ff'; ctx.lineWidth = 4;
-        for (var c = -1; c <= 1; c++) {
-          var cx = hx + c * 50, cy = hy + 10;
-          for (var a = 0; a < 3; a++) { var an = a * Math.PI / 3; ctx.beginPath(); ctx.moveTo(cx - Math.cos(an) * 16, cy - Math.sin(an) * 16); ctx.lineTo(cx + Math.cos(an) * 16, cy + Math.sin(an) * 16); ctx.stroke(); }
-        }
-        ctx.restore();
-        SJ.text(ctx, SJ.t(lang, 'cool'), hx + 120, hy + 10, 26, '#7fd8ff');
-      }
     }
 
     st.draw = function (ctx, i) {
-      var p = P[i], b = p.b, task = p.task;
-      SJ.UI.grid(ctx, 0, 80, SJ.VW, SJ.VH - 80, st.elapsed, 50);
-      // task card
-      ctx.fillStyle = 'rgba(6,10,23,0.9)'; ctx.fillRect(0, 80, SJ.VW, 100);
-      SJ.text(ctx, SJ.t(lang, 'task'), 90, 130, 26, '#8391b8');
-      var goal = task.T === undefined ? SJ.t(lang, 'makeIt') + ' ' + SJ.t(lang, STATE_KEYS[task.s]) : label(task.s, task.T) + '  ±5°C';
-      SJ.UI.glowText(ctx, goal, 440, 128, 46, STATE_COLOR[task.s] === '#e8f1ff' ? '#ffffff' : STATE_COLOR[task.s]);
-      drawBeaker(ctx, p);
-      // thermometer
-      ctx.fillStyle = 'rgba(255,255,255,0.12)'; SJ.UI.roundRect(ctx, TX - 14, TY0 - 14, 28, TY1 - TY0 + 28, 14); ctx.fill();
-      ctx.fillStyle = '#ff5468'; ctx.fillRect(TX - 6, ty(b.T), 12, TY1 - ty(b.T) + 10);
-      ctx.beginPath(); ctx.arc(TX, TY1 + 22, 20, 0, Math.PI * 2); ctx.fill();
+      var p = P[i], b = p.b, t = st.elapsed;
+      SJ.UI.grid(ctx, 0, 80, SJ.VW, SJ.VH - 80, t, 50);
+      // state zones behind the graph
+      ctx.fillStyle = 'rgba(155,231,255,0.07)'; ctx.fillRect(GX0, gy(0), GX1 - GX0, GY1 - gy(0));
+      ctx.fillStyle = 'rgba(59,139,255,0.06)'; ctx.fillRect(GX0, gy(100), GX1 - GX0, gy(0) - gy(100));
+      ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(GX0, GY0, GX1 - GX0, gy(100) - GY0);
+      ctx.setLineDash([8, 8]); ctx.strokeStyle = 'rgba(255,201,74,0.7)'; ctx.lineWidth = 2;
       [[0, 'mp'], [100, 'bp']].forEach(function (m) {
-        ctx.strokeStyle = '#ffc94a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(TX - 26, ty(m[0])); ctx.lineTo(TX + 26, ty(m[0])); ctx.stroke();
-        SJ.text(ctx, m[0] + '°C', TX + 34, ty(m[0]) - 12, 20, '#ffc94a', 'left');
-        SJ.text(ctx, SJ.t(lang, m[1]), TX + 34, ty(m[0]) + 12, 18, '#ffc94a', 'left', '500');
+        ctx.beginPath(); ctx.moveTo(GX0, gy(m[0])); ctx.lineTo(GX1, gy(m[0])); ctx.stroke();
+        SJ.text(ctx, m[0] + '°C ' + SJ.t(lang, m[1]), GX0 + 8, gy(m[0]) - 14, 18, '#ffc94a', 'left', '600');
       });
-      SJ.UI.glowText(ctx, Math.round(b.T) + '°C', 470, 250, 44, '#ffffff', 'center', '800', 10);
-      SJ.fitText(ctx, SJ.t(lang, STATE_KEYS[b.s]), 470, 296, 150, 30, STATE_COLOR[b.s]);
-      // temperature–time graph (last 12 s)
-      ctx.fillStyle = 'rgba(6,10,23,0.8)'; ctx.fillRect(GX - 50, GY - 34, GW + 70, GH + 60);
-      SJ.text(ctx, SJ.t(lang, 'graph'), GX + GW / 2, GY - 16, 20, '#8391b8', 'center', '500');
-      ctx.setLineDash([6, 8]); ctx.strokeStyle = 'rgba(255,201,74,0.6)'; ctx.lineWidth = 2;
-      [0, 100].forEach(function (T) { ctx.beginPath(); ctx.moveTo(GX, gy(T)); ctx.lineTo(GX + GW, gy(T)); ctx.stroke(); SJ.text(ctx, T + '°C', GX - 8, gy(T), 16, '#ffc94a', 'right', '500'); });
       ctx.setLineDash([]);
       ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(GX, GY); ctx.lineTo(GX, GY + GH); ctx.lineTo(GX + GW, GY + GH); ctx.stroke();
-      SJ.text(ctx, SJ.t(lang, 'timeAxis'), GX + GW, GY + GH + 14, 16, '#8391b8', 'right', '500');
-      if (p.hist.length > 1) {
-        ctx.save(); ctx.shadowColor = '#3be8ff'; ctx.shadowBlur = 10; ctx.strokeStyle = '#3be8ff'; ctx.lineWidth = 4;
-        ctx.beginPath();
-        p.hist.forEach(function (h, k) { var x = GX + GW - (p.hist.length - 1 - k) * (GW / 119); if (k) ctx.lineTo(x, gy(h.T)); else ctx.moveTo(x, gy(h.T)); });
-        ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.moveTo(GX0, GY0); ctx.lineTo(GX0, GY1); ctx.lineTo(GX1, GY1); ctx.stroke();
+      SJ.text(ctx, SJ.t(lang, 'timeAxis'), GX1, GY1 + 18, 16, '#8391b8', 'right', '500');
+      [-20, 20, 40, 60, 80, 120].forEach(function (T) { SJ.text(ctx, String(T), GX0 - 8, gy(T), 14, '#56607e', 'right', '500'); });
+      // gates
+      gates.forEach(function (g, k) {
+        var x = gxOf(g.d), res = p.gates[k];
+        if (x < GX0 - 30 || x > GX1 + 40) return;
+        var col = res === 1 ? '#a3ff4f' : (res === -1 ? '#ff5468' : ['#9be7ff', '#3b8bff', '#e8f1ff'][g.s]);
+        ctx.save(); ctx.globalAlpha = res ? 0.45 : 1; ctx.shadowColor = col; ctx.shadowBlur = res ? 0 : 16; ctx.fillStyle = col;
+        ctx.fillRect(x - 12, GY0, 24, gy(g.hi) - GY0); ctx.fillRect(x - 12, gy(g.lo), 24, GY1 - gy(g.lo));
+        ctx.restore();
+        if (!res) {
+          ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 6]);
+          ctx.beginPath(); ctx.moveTo(x, gy(g.hi)); ctx.lineTo(x, gy(g.lo)); ctx.stroke(); ctx.setLineDash([]);
+          var lx = x > GX1 - 70 ? x - 40 : x + 40, my = Math.max(GY0 + 30, Math.min(GY1 - 30, (gy(g.hi) + gy(g.lo)) / 2));
+          stateIcon(ctx, g.s, lx, my - 16, 0.9);
+          SJ.fitText(ctx, SJ.t(lang, STATE_KEYS[g.s]), lx, my + 12, 70, 18, col, 'center', '700');
+        }
+      });
+      // the heating curve so far
+      ctx.save(); ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.shadowBlur = 12;
+      for (var k = 1; k < p.hist.length; k++) {
+        var h0 = p.hist[k - 1], h1 = p.hist[k];
+        ctx.strokeStyle = STATE_LINE[h1.s]; ctx.shadowColor = STATE_LINE[h1.s];
+        ctx.beginPath(); ctx.moveTo(gxOf(h0.d), gy(h0.T)); ctx.lineTo(gxOf(h1.d), gy(h1.T)); ctx.stroke();
       }
+      ctx.restore();
+      // the pen: where the temperature is now, flame / snowflake while heating / cooling
+      var py = gy(b.T);
+      ctx.save(); ctx.shadowColor = STATE_LINE[b.s]; ctx.shadowBlur = 20; ctx.fillStyle = STATE_LINE[b.s];
+      ctx.beginPath(); ctx.arc(PEN_X, py, 11, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      if (b.dir > 0) { var fl = 26 + Math.sin(t * 30) * 5; ctx.fillStyle = '#ff9f43'; ctx.beginPath(); ctx.moveTo(PEN_X - 10, py + 40); ctx.quadraticCurveTo(PEN_X, py + 40 - fl, PEN_X + 10, py + 40); ctx.fill(); }
+      else if (b.dir < 0) SJ.text(ctx, '❄', PEN_X, py + 34, 26, '#7fd8ff');
+      if (b.prog > 0) {                                         // melting / boiling … : the flat part of the graph
+        var key = b.dir > 0 ? (b.s === 0 ? 'melt' : 'boil') : (b.s === 2 ? 'condense' : 'freeze');
+        ctx.strokeStyle = '#ffc94a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(PEN_X, py, 20, -Math.PI / 2, -Math.PI / 2 + b.prog * Math.PI * 2); ctx.stroke();
+        SJ.UI.glowText(ctx, SJ.t(lang, key) + '…', PEN_X + 30, py - 34, 26, '#ffc94a', 'left', '800', 8);
+      }
+      // header: now + next gate
+      ctx.fillStyle = 'rgba(6,10,23,0.94)'; ctx.fillRect(0, 80, SJ.VW, 110);
       if (p.reveal) {
-        ctx.fillStyle = 'rgba(160,20,50,0.94)'; SJ.UI.roundRect(ctx, 40, 400, SJ.VW - 80, 84, 16); ctx.fill();
-        SJ.fitText(ctx, p.reveal.text, 400, 442, SJ.VW - 120, 34, '#fff');
+        ctx.fillStyle = 'rgba(160,20,50,0.95)'; ctx.fillRect(0, 80, SJ.VW, 110);
+        SJ.fitText(ctx, p.reveal.text, 400, 135, SJ.VW - 40, 32, '#fff');
+      } else {
+        SJ.text(ctx, SJ.t(lang, 'now'), 30, 112, 20, '#8391b8', 'left', '700');
+        stateIcon(ctx, b.s, 50, 154, 1.2);
+        SJ.UI.glowText(ctx, Math.round(b.T) + '°C', 80, 154, 42, '#ffffff', 'left', '800', 8);
+        SJ.fitText(ctx, SJ.t(lang, STATE_KEYS[b.s]), 300, 154, 150, 30, STATE_LINE[b.s] === '#ffffff' ? '#e8f1ff' : STATE_LINE[b.s], 'center');
+        var ng = st.nextGate(i);
+        if (ng) {
+          SJ.text(ctx, SJ.t(lang, 'nextGate'), 560, 112, 20, '#8391b8', 'center', '700');
+          SJ.fitText(ctx, range(ng), 560, 154, 300, 32, ['#9be7ff', '#3b8bff', '#ffffff'][ng.s]);
+        }
       }
       p.pop.draw(ctx);
     };
     st.score = function (i) { return P[i].score; };
+    st.players = P;
     return st;
   };
 })(SJ);

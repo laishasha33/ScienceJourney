@@ -58,6 +58,31 @@ var SJ = (typeof SJ !== 'undefined') ? SJ : {};
 
   SJ.comboBonus = function (streak) { return streak >= 3 ? 5 : 0; };
 
+  // FEVER: from the 5th right answer in a row, every point is doubled until the next mistake. Bonus only.
+  SJ.FEVER_AT = 5;
+  SJ.fever = function (p) { return (p.streak || 0) >= SJ.FEVER_AT; };
+  // A right answer: combo (+5 from the 3rd in a row), FEVER (×2), score, "+N" text, sparks and sound.
+  // o = { x, y, color, label, size, perfect }. Returns the points given.
+  SJ.award = function (p, base, o) {
+    o = o || {};
+    p.streak = (p.streak || 0) + 1; p.wrongRow = 0;
+    var pts = (base + SJ.comboBonus(p.streak)) * (SJ.fever(p) ? 2 : 1);
+    p.score += pts;
+    if (o.x !== undefined) {
+      if (p.pop) p.pop.add('+' + pts + (o.label ? '  ' + o.label : ''), o.x, o.y, o.color || '#a3ff4f', o.size || 40);
+      if (SJ.FX) SJ.FX.burst(o.x, o.y, o.color || '#a3ff4f', o.perfect ? 42 : 24);
+    }
+    SJ.sfx(o.perfect ? 'perfect' : 'ok', p.streak);
+    if (p.streak === SJ.FEVER_AT) SJ.sfx('fever');
+    return pts;
+  };
+  // A mistake: no points lost, the combo ends, a "bad" sound and a small screen shake.
+  SJ.oops = function (p, shake) {
+    p.streak = 0; p.wrongRow = (p.wrongRow || 0) + 1;
+    SJ.sfx('bad');
+    if (SJ.FX) SJ.FX.shake(shake || 9);
+  };
+
   // Star rating (1-3) from a stage score; th = [score for 2 stars, score for 3 stars].
   SJ.stars = function (score, th) {
     if (score >= th[1]) return 3;
