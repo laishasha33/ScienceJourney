@@ -1,4 +1,5 @@
-// Game flow: menu (pick a stage) -> intro (goal, controls, 3-2-1) -> play -> results -> menu. One player.
+// Brain Rush 腦力衝刺 (was Science Journey 科學之旅). Game flow: menu (pick a subject tab, then a stage) -> intro
+// (goal, controls, 3-2-1) -> play -> results -> menu. One player.
 // Look: dark science-lab theme (js/ui.js). Sound: js/sound.js. Hint button: Y / X on a pad, H on keyboard, 💡 on touch.
 (function () {
   var canvas = document.getElementById('game');
@@ -12,18 +13,22 @@
   var HINT_TIME = 5;                          // seconds a hint stays on screen
 
   var S = {
-    screen: 'menu', focus: 0, langIdx: 0,     // focus: -1 = language buttons, 0.. = stage cards
+    screen: 'menu', focus: 0, langIdx: 0,     // focus: -1 = language buttons, -2 = subject tabs, 0.. = cards of the subject
+    subj: 0,                                  // which subject tab (index in SJ.subjects())
     stageIdx: 0, stage: null, timer: 0, score: 0, rank: 'C', place: 0, top: [],
     fact: null, newHigh: false, doneDelay: 0, hintT: 0, lastBeep: 99,
     barIdx: 0,                                // on the top bar: 0-2 = languages, 3 = music on/off
     resIdx: 0,                                // results: 0 = play again, 1 = choose another mission
     banner: null, lastLevel: 1, lastFever: false, rush: false, musicT: 0
   };
-  var hit = { langs: [], cards: [], music: null, res: [] };   // clickable areas, filled while drawing
+  var hit = { langs: [], cards: [], music: null, res: [], tabs: [] };   // clickable areas, filled while drawing
 
   function lang() { return LANGS[S.langIdx]; }
   function T(k) { return SJ.btn(SJ.t(lang(), k)); }     // {A} / {Y} -> the right button names
-  function cols() { var n = SJ.STAGES.length; return n <= 5 ? n : 4; }
+  // the stages of the current subject tab, as indices into SJ.STAGES
+  function subjList() { var subs = SJ.subjects(); return SJ.stagesOf(subs[Math.min(S.subj, subs.length - 1)] || 'sci'); }
+  function hasTabs() { return SJ.subjects().length > 1; }
+  function cols() { var n = subjList().length; return n <= 5 ? n : 4; }
   function sz(base) { return Math.max(11, base * Math.min(W / 1600, H / 900)); }
 
   function resize() {
@@ -59,7 +64,11 @@
     var picked = -1;
     hit.langs.forEach(function (r, k) { if (inside(r)) picked = k; });
     if (picked >= 0) { S.langIdx = picked; S.barIdx = picked; S.focus = -1; SJ.sfx('move'); return; }
-    hit.cards.forEach(function (r, k) { if (inside(r)) { S.focus = k; startStage(k); } });
+    var tab = -1;
+    hit.tabs.forEach(function (r, k) { if (inside(r)) tab = k; });
+    if (tab >= 0) { S.subj = tab; S.focus = -2; SJ.sfx('move'); return; }
+    var list = subjList();
+    hit.cards.forEach(function (r, k) { if (inside(r) && list[k] !== undefined) { S.focus = k; startStage(list[k]); } });
   });
 
   // ── today's top 5 (per stage, this computer, scores only — no names) ──
@@ -96,7 +105,13 @@
     SJ.Music.play(null); SJ.Music.duck(false);
     SJ.sfx(S.newHigh ? 'record' : 'end');
   }
-  function toMenu() { S.screen = 'menu'; S.focus = Math.max(0, Math.min(S.stageIdx, SJ.STAGES.length - 1)); SJ.Music.duck(false); }
+  function toMenu() {                                           // back to the same subject tab and card
+    S.screen = 'menu';
+    var def = SJ.STAGES[S.stageIdx] || SJ.STAGES[0];
+    S.subj = Math.max(0, SJ.subjects().indexOf(def.subject || 'sci'));
+    S.focus = Math.max(0, subjList().indexOf(S.stageIdx));
+    SJ.Music.duck(false);
+  }
   function confirmResults() {
     if (S.timer > RESULTS_TIME - 1) return;                   // ignore the press that ended the game
     if (S.resIdx === 0) startStage(S.stageIdx); else { SJ.sfx('select'); toMenu(); }
@@ -121,23 +136,34 @@
     var back = SJ.Input.escPressed() || p.startPressed;
     if (back && S.screen !== 'menu') { toMenu(); return; }
     if (S.screen === 'menu') {
-      var before = S.focus + ':' + S.langIdx;
+      var before = S.focus + ':' + S.langIdx + ':' + S.subj, tabs = hasTabs();
       SJ.Music.play('menu');
+      S.subj = Math.max(0, Math.min(S.subj, SJ.subjects().length - 1));
       if (S.focus === -1) {                                   // on the top bar: 3 languages, then music on/off
         if (p.left) S.barIdx = Math.max(0, S.barIdx - 1);
         if (p.right) S.barIdx = Math.min(LANGS.length, S.barIdx + 1);
         if (S.barIdx < LANGS.length) S.langIdx = S.barIdx;
         if (p.aPressed && S.barIdx === LANGS.length) SJ.Music.toggle();
-        else if (p.down || p.aPressed || back) S.focus = 0;
+        else if (p.down || p.aPressed || back) S.focus = tabs ? -2 : 0;
+      } else if (S.focus === -2) {                            // on the subject tabs: ←→ switches the subject at once
+        var ns = SJ.subjects().length;
+        if (p.left && S.subj > 0) S.subj--;
+        if (p.right && S.subj < ns - 1) S.subj++;
+        if (p.up) { S.focus = -1; S.barIdx = S.langIdx; }
+        else if (p.down || p.aPressed) S.focus = 0;
       } else {
-        var n = SJ.STAGES.length, c = cols(), row = Math.floor(S.focus / c), lastRow = Math.floor((n - 1) / c);
+        var list = subjList(), n = list.length, c = cols();
+        S.focus = Math.min(S.focus, n - 1);
+        var row = Math.floor(S.focus / c), lastRow = Math.floor((n - 1) / c);
         if (p.left && S.focus % c > 0) S.focus--;
         if (p.right && S.focus % c < c - 1 && S.focus + 1 < n) S.focus++;
-        if (p.up) { S.focus = row > 0 ? S.focus - c : -1; S.barIdx = S.langIdx; }   // top row: up goes to the top bar
+        if (p.up) {                                           // top row: up goes to the tabs (or the top bar)
+          if (row > 0) S.focus -= c; else if (tabs) S.focus = -2; else { S.focus = -1; S.barIdx = S.langIdx; }
+        }
         if (p.down && row < lastRow) S.focus = Math.min(n - 1, S.focus + c);
-        if (p.aPressed) { startStage(S.focus); return; }
+        if (p.aPressed) { startStage(list[S.focus]); return; }
       }
-      if (before !== S.focus + ':' + S.langIdx || p.left || p.right) SJ.sfx('move');
+      if (before !== S.focus + ':' + S.langIdx + ':' + S.subj || p.left || p.right) SJ.sfx('move');
     } else if (S.screen === 'intro') {
       if (p.aPressed && S.timer > 3) S.timer = 3;
       S.timer -= dt;
@@ -189,15 +215,18 @@
   function drawMenu() {
     var t = now();
     UI.grid(ctx, 0, 0, W, H, t, sz(64));
-    if (lang() !== 'en') SJ.text(ctx, 'S C I E N C E   J O U R N E Y', W / 2, H * 0.055, sz(20), C.dim, 'center', '600');
+    if (lang() !== 'en') SJ.text(ctx, 'B R A I N   R U S H', W / 2, H * 0.055, sz(20), C.dim, 'center', '600');
     UI.glowText(ctx, T('title'), W / 2, H * 0.13, sz(84), C.cyan, 'center', '800');
     SJ.text(ctx, T('subtitle'), W / 2, H * 0.205, sz(30), C.text, 'center', '500');
 
-    var n = SJ.STAGES.length, c = cols(), rows = Math.ceil(n / c), gap = sz(24);
-    var cw = Math.min(sz(290), (W * 0.94 - (c - 1) * gap) / c), ch = rows > 1 ? sz(250) : sz(400);
-    var x0 = W / 2 - (c * cw + (c - 1) * gap) / 2, y0 = H * 0.27;
+    var tabs = hasTabs();
+    if (tabs) drawTabs(); else hit.tabs = [];
+    var list = subjList(), n = list.length, c = cols(), rows = Math.ceil(n / c), gap = sz(24);
+    var cw = Math.min(sz(290), (W * 0.94 - (c - 1) * gap) / c), ch = rows > 1 ? sz(250) : (tabs ? sz(370) : sz(400));
+    var x0 = W / 2 - (c * cw + (c - 1) * gap) / 2, y0 = tabs ? H * 0.355 : H * 0.27;
     hit.cards = [];
-    SJ.STAGES.forEach(function (def, k) {
+    list.forEach(function (gi, k) {
+      var def = SJ.STAGES[gi];
       var on = S.focus === k, lift = on ? sz(10) : 0, col = def.color || C.cyan;
       var x = x0 + (k % c) * (cw + gap), y = y0 + Math.floor(k / c) * (ch + gap) - lift;
       ctx.save();
@@ -217,12 +246,34 @@
     });
 
     ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 4);
-    if (S.focus >= 0) SJ.fitText(ctx, '▶ ' + T(SJ.STAGES[S.focus].key) + '    ' + T('pressPlay'), W / 2, H * 0.86, W * 0.9, sz(34), C.text);
-    else SJ.fitText(ctx, T('langHelp'), W / 2, H * 0.86, W * 0.9, sz(34), C.text);
+    if (S.focus >= 0 && list[S.focus] !== undefined) SJ.fitText(ctx, '▶ ' + T(SJ.STAGES[list[S.focus]].key) + '    ' + T('pressPlay'), W / 2, H * 0.86, W * 0.9, sz(34), C.text);
+    else SJ.fitText(ctx, T(S.focus === -2 ? 'subjHelp' : 'langHelp'), W / 2, H * 0.86, W * 0.9, sz(34), C.text);
     ctx.globalAlpha = 1;
-    SJ.text(ctx, T('menuHelp') + '     🎮 ' + SJ.Input.padCount(), W / 2, H * 0.925, sz(20), C.dim, 'center', '500');
+    SJ.text(ctx, T(tabs ? 'menuHelp' : 'menuHelp1') + '     🎮 ' + SJ.Input.padCount(), W / 2, H * 0.925, sz(20), C.dim, 'center', '500');
     if (!SJ.Sound.ready()) SJ.text(ctx, T('clickSound'), W / 2, H * 0.97, sz(18), 'rgba(255,201,74,0.8)', 'center', '500');
     drawLangBar();
+  }
+
+  // Subject tabs under the title: 科學 · 數學 · 英文 (only subjects that have a stage ready).
+  // Controller: ↑ from the cards, ←→ switches the subject at once, ↓ or A goes to the cards. Touch: tap a tab.
+  var SUBJ_COLOR = { sci: '#3be8ff', math: '#ffc94a', eng: '#ff4fd8' };
+  var SUBJ_KEY = { sci: 'subjSci', math: 'subjMath', eng: 'subjEng' };
+  function drawTabs() {
+    var subs = SJ.subjects(), tw = sz(230), th = sz(58), gap = sz(18), on = S.focus === -2;
+    var x0 = W / 2 - (subs.length * tw + (subs.length - 1) * gap) / 2, y = H * 0.25;
+    hit.tabs = [];
+    subs.forEach(function (sj, k) {
+      var x = x0 + k * (tw + gap), cur = k === S.subj, col = SUBJ_COLOR[sj];
+      ctx.save();
+      if (cur && on) { ctx.shadowColor = col; ctx.shadowBlur = 22; }
+      ctx.fillStyle = cur ? 'rgba(24,36,72,0.97)' : 'rgba(255,255,255,0.04)'; rr(x, y, tw, th, sz(14)); ctx.fill();
+      ctx.strokeStyle = col; ctx.globalAlpha = cur ? 1 : 0.4; ctx.lineWidth = cur ? (on ? 4 : 3) : 1.5; ctx.stroke();
+      ctx.restore();
+      UI.icon(ctx, 'subj_' + sj, x + sz(40), y + th / 2, sz(40), cur ? col : C.dim);
+      SJ.fitText(ctx, T(SUBJ_KEY[sj]), x + tw / 2 + sz(18), y + th / 2, tw - sz(84), sz(28), cur ? col : C.dim);
+      if (cur) { ctx.fillStyle = col; ctx.fillRect(x + tw * 0.2, y + th - sz(5), tw * 0.6, sz(3)); }
+      hit.tabs.push([x, y, tw, th]);
+    });
   }
 
   // Language buttons (top-right): 繁體中文 · English · 简体中文, all visible.
@@ -277,7 +328,15 @@
   function drawPlay() {
     var def = SJ.STAGES[S.stageIdx], t = now(), L = lang();
     UI.grid(ctx, 0, 0, W, H, t, sz(64));
+    var touch = !!(SJ.Touch && SJ.Touch.active());
     var s = Math.min(W / SJ.VW, H / SJ.VH), fw = SJ.VW * s, fx = (W - fw) / 2, fy = (H - SJ.VH * s) / 2;
+    // iPad: fit the play area BETWEEN the D-pad (bottom-left, 270 px wide) and the A / 💡 buttons (right, 168 px),
+    // so the buttons never cover the game (before, the D-pad covered the left boxes and labels).
+    var TL = 278, TR = 176;
+    if (touch && W - TL - TR >= 420) {
+      s = Math.min((W - TL - TR) / SJ.VW, H / SJ.VH); fw = SJ.VW * s;
+      fx = TL + (W - TL - TR - fw) / 2; fy = (H - SJ.VH * s) / 2;
+    }
     var p0 = stagePlayer(), score = S.stage.score(0), secs = Math.max(0, Math.ceil(S.timer));
     var struggling = (p0.wrongRow || 0) >= 2 && S.hintT <= 0;
     var fev = SJ.fever(p0), sh = SJ.FX.offset();
@@ -324,12 +383,11 @@
     ctx.save(); ctx.shadowColor = def.color || C.cyan; ctx.shadowBlur = 20; ctx.strokeStyle = def.color || C.cyan; ctx.globalAlpha = 0.6; ctx.lineWidth = 2;
     ctx.strokeRect(fx, fy, fw, SJ.VH * s); ctx.restore();
 
-    var side = fx;
+    var side = fx, sideR = W - fx - fw;                         // left / right panel widths (differ in touch mode)
     if (side < 150) return;                                     // narrow screen: no side panels
-    var u = Math.min(side / 300, H / 900), pad = 16 * u, pw = side - 2 * pad;
+    var u = Math.min(side / 300, H / 900), pad = 16 * u, pw = side - 2 * pad, pwR = sideR - 2 * pad;
     // On a touch screen the ⌂ button (top-left), D-pad (bottom-left), 💡 and A (bottom-right) sit over the panels:
     // move the left panel into the space between them and leave out the controls text on the right.
-    var touch = !!(SJ.Touch && SJ.Touch.active());
     var Y = touch ? [0.13, 0.2, 0.27, 0.355, 0.415, 0.49, 0.56, 0.635] : [0.07, 0.17, 0.25, 0.36, 0.43, 0.53, 0.62, 0.71];
     // left panel: stage, score, combo, live rank
     var cx = side / 2;
@@ -349,24 +407,24 @@
       SJ.fitText(ctx, T('nextRank').replace('{N}', need).replace('{R}', nr), cx, H * Y[7], pw, 20 * u, C.dim, 'center', '600');
     }
     // right panel: time, hint button, today's top 5 (with where you are now), controls
-    var rx = W - side / 2;
+    var rx = W - sideR / 2;
     SJ.text(ctx, 'TIME', rx, H * 0.07, 22 * u, C.dim, 'center', '700');
     UI.glowText(ctx, secs + 's', rx, H * 0.14, 64 * u, secs <= 10 ? C.red : C.text, 'center', '800');
     ctx.globalAlpha = struggling ? 0.55 + 0.45 * Math.sin(t * 6) : 1;
-    SJ.fitText(ctx, struggling ? T('needHint') : T('hintBtn'), rx, H * 0.23, pw, 24 * u, struggling ? C.amber : C.text, 'center', '700');
+    SJ.fitText(ctx, struggling ? T('needHint') : T('hintBtn'), rx, H * 0.23, pwR, 24 * u, struggling ? C.amber : C.text, 'center', '700');
     ctx.globalAlpha = 1;
     SJ.text(ctx, T('todayTop'), rx, H * 0.31, 22 * u, C.dim, 'center', '700');
     var live = score > 0 ? SJ.addTop(getTop(def.key), score) : { list: getTop(def.key), place: 0 }, rowH = H * 0.052;
     for (var k = 0; k < 5; k++) {
       var y = H * 0.36 + k * rowH, you = live.place === k + 1 && score > 0;
       var val = live.list[k];
-      if (you) { ctx.fillStyle = 'rgba(59,232,255,0.18)'; rr(rx - pw / 2, y - rowH * 0.45, pw, rowH * 0.9, 8 * u); ctx.fill(); }
-      SJ.text(ctx, '#' + (k + 1), rx - pw * 0.38, y, 22 * u, you ? C.cyan : C.dim, 'left', '700');
-      SJ.text(ctx, val === undefined ? '—' : String(val) + (you ? '  ◀' : ''), rx + pw * 0.38, y, 24 * u, you ? C.cyan : C.text, 'right', '700');
+      if (you) { ctx.fillStyle = 'rgba(59,232,255,0.18)'; rr(rx - pwR / 2, y - rowH * 0.45, pwR, rowH * 0.9, 8 * u); ctx.fill(); }
+      SJ.text(ctx, '#' + (k + 1), rx - pwR * 0.38, y, 22 * u, you ? C.cyan : C.dim, 'left', '700');
+      SJ.text(ctx, val === undefined ? '—' : String(val) + (you ? '  ◀' : ''), rx + pwR * 0.38, y, 24 * u, you ? C.cyan : C.text, 'right', '700');
     }
     if (def.keys && !touch) {
       SJ.text(ctx, T('controls'), rx, H * 0.66, 22 * u, C.dim, 'center', '700');
-      wrapLines(T(def.keys), 21 * u, pw, '600').forEach(function (ln, k) { SJ.text(ctx, ln, rx, H * 0.71 + k * 28 * u, 21 * u, C.amber, 'center', '600'); });
+      wrapLines(T(def.keys), 21 * u, pwR, '600').forEach(function (ln, k) { SJ.text(ctx, ln, rx, H * 0.71 + k * 28 * u, 21 * u, C.amber, 'center', '600'); });
     }
   }
 

@@ -72,7 +72,41 @@ SJ.UI = (function () {
       ctx.moveTo(-16, 6); ctx.lineTo(-30, 30); ctx.lineTo(-16, 26); ctx.moveTo(16, 6); ctx.lineTo(30, 30); ctx.lineTo(16, 26);
       ctx.moveTo(8, -12); ctx.arc(0, -12, 8, 0, Math.PI * 2);
       ctx.moveTo(-8, 30); ctx.lineTo(0, 46); ctx.lineTo(8, 30); ctx.stroke();
-    } else {                                                     // atom (logo / other stages)
+    } else if (key === 'subj_math') {                            // + − × ÷
+      ctx.moveTo(-40, -22); ctx.lineTo(-8, -22); ctx.moveTo(-24, -38); ctx.lineTo(-24, -6);
+      ctx.moveTo(8, -22); ctx.lineTo(40, -22);
+      ctx.moveTo(-36, 10); ctx.lineTo(-12, 34); ctx.moveTo(-12, 10); ctx.lineTo(-36, 34);
+      ctx.moveTo(8, 22); ctx.lineTo(40, 22); ctx.stroke();
+      ctx.beginPath(); ctx.arc(24, 10, 4, 0, Math.PI * 2); ctx.arc(24, 34, 4, 0, Math.PI * 2); ctx.fill();
+    } else if (key === 'subj_eng') {                             // the letters A and b
+      ctx.moveTo(-44, 36); ctx.lineTo(-20, -36); ctx.lineTo(4, 36); ctx.moveTo(-34, 10); ctx.lineTo(-6, 10);
+      ctx.moveTo(18, -36); ctx.lineTo(18, 36); ctx.moveTo(46, 18); ctx.arc(32, 18, 14, 0, Math.PI * 2); ctx.stroke();
+    } else if (key === 'mLift') {                                // lift doors + up / down arrows
+      roundRect(ctx, -30, -40, 60, 80, 6); ctx.moveTo(0, -40); ctx.lineTo(0, 40); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(44, -8); ctx.lineTo(52, -22); ctx.lineTo(60, -8); ctx.closePath();
+      ctx.moveTo(44, 8); ctx.lineTo(52, 22); ctx.lineTo(60, 8); ctx.closePath(); ctx.fill();
+    } else if (key === 'mGrid') {                                // axes + crosshair
+      ctx.moveTo(-46, 0); ctx.lineTo(46, 0); ctx.moveTo(0, -46); ctx.lineTo(0, 46);
+      ctx.moveTo(38, -18); ctx.arc(24, -18, 14, 0, Math.PI * 2);
+      ctx.moveTo(24, -38); ctx.lineTo(24, -28); ctx.moveTo(24, -8); ctx.lineTo(24, 2);
+      ctx.moveTo(4, -18); ctx.lineTo(14, -18); ctx.moveTo(34, -18); ctx.lineTo(44, -18); ctx.stroke();
+    } else if (key === 'mLadder') {                              // wall, ground and a ladder with rungs
+      ctx.moveTo(30, -44); ctx.lineTo(30, 40); ctx.lineTo(-44, 40);
+      ctx.moveTo(-36, 40); ctx.lineTo(26, -36); ctx.moveTo(-24, 40); ctx.lineTo(30, -24);
+      for (var q = 0; q < 4; q++) { var u = 0.18 + q * 0.22; ctx.moveTo(-36 + 62 * u, 40 - 76 * u); ctx.lineTo(-24 + 54 * u, 40 - 64 * u); }
+      ctx.stroke();
+    } else if (key === 'eVerb') {                                // speech bubble with a blank
+      roundRect(ctx, -44, -36, 88, 56, 12); ctx.moveTo(-20, 20); ctx.lineTo(-28, 40); ctx.lineTo(-4, 20);
+      ctx.moveTo(-30, -16); ctx.lineTo(30, -16); ctx.moveTo(-30, 2); ctx.lineTo(-8, 2); ctx.stroke();
+      ctx.beginPath(); ctx.setLineDash([5, 5]); ctx.moveTo(2, 2); ctx.lineTo(30, 2); ctx.stroke(); ctx.setLineDash([]);
+    } else if (key === 'eSnake') {                               // snake + a letter
+      ctx.moveTo(-46, 30); ctx.bezierCurveTo(-30, 0, -10, 50, 4, 16); ctx.bezierCurveTo(14, -6, 24, -10, 30, -20); ctx.stroke();
+      ctx.beginPath(); ctx.arc(34, -24, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-40, -14); ctx.lineTo(-30, -44); ctx.lineTo(-20, -14); ctx.moveTo(-36, -24); ctx.lineTo(-24, -24); ctx.stroke();
+    } else if (key === 'eError') {                               // magnifying glass over a cross
+      ctx.moveTo(18, -8); ctx.arc(-6, -8, 24, 0, Math.PI * 2); ctx.moveTo(11, 9); ctx.lineTo(38, 36);
+      ctx.moveTo(-16, -18); ctx.lineTo(4, 2); ctx.moveTo(4, -18); ctx.lineTo(-16, 2); ctx.stroke();
+    } else {                                                     // atom (logo / science tab / other stages)
       ctx.ellipse(0, 0, 44, 16, 0, 0, Math.PI * 2);
       ctx.moveTo(22, 38); ctx.ellipse(0, 0, 44, 16, Math.PI / 3, 0, Math.PI * 2);
       ctx.moveTo(22, -38); ctx.ellipse(0, 0, 44, 16, -Math.PI / 3, 0, Math.PI * 2);

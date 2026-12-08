@@ -49,6 +49,44 @@ SJ.btn = function (str) {
 SJ.tA = function (lang, key) { return SJ.btn(SJ.t(lang, key)); };
 SJ.lerp = function (a, b, t) { return a + (b - a) * Math.max(0, Math.min(1, t)); };
 
+// Hold-to-repeat on one direction (D-pad / stick / arrow keys): a press = 1 step, holding repeats.
+// step(negPressed, posPressed, axis, dt) returns -1, 0 or +1 for this frame.
+SJ.Repeat = function (first, every) { this.dir = 0; this.t = 0; this.first = first || 0.28; this.every = every || 0.13; };
+SJ.Repeat.prototype.step = function (negPressed, posPressed, axis, dt) {
+  var held = axis > 0.6 ? 1 : (axis < -0.6 ? -1 : 0), out = negPressed ? -1 : (posPressed ? 1 : 0);
+  if (held !== this.dir) { this.dir = held; this.t = 0; }
+  else if (held) { this.t += dt; if (this.t > this.first) { this.t -= this.every; out = held; } }
+  return out;
+};
+
+// A bag of questions for one round: no question twice in the round; the questions of the round before come last
+// (so 再玩一次 shows new ones first). next(level, ok) prefers this level, then the next level, then any.
+var bagLast = {};
+SJ.Bag = function (key, bank, r) {
+  this.bank = bank; this.r = r; this.shown = []; this.avoid = (bagLast[key] || []).slice(); bagLast[key] = this.shown;
+};
+SJ.Bag.prototype.next = function (lv, ok) {
+  var self = this, all = this.bank;
+  function fresh(q) { return self.shown.indexOf(q) < 0 && (!ok || ok(q)); }
+  if (!all.some(fresh)) this.shown.length = 0;                       // all used: start again
+  var tiers = [
+    function (q) { return fresh(q) && q.lv === lv && self.avoid.indexOf(q) < 0; },
+    function (q) { return fresh(q) && q.lv === lv; },
+    function (q) { return fresh(q) && Math.abs(q.lv - lv) === 1; },
+    fresh,
+    function (q) { return !ok || ok(q); }
+  ], list = [];
+  for (var k = 0; k < tiers.length && !list.length; k++) list = all.filter(tiers[k]);
+  if (!list.length) list = all;
+  var q = list[Math.floor(this.r() * list.length)];
+  this.shown.push(q);
+  return q;
+};
+// The time-based level used by the newer stages: 0–12 s level 1, 12–27 s level 2, then level 3.
+SJ.timeLevel = function (t) { return t < 12 ? 1 : (t < 27 ? 2 : 3); };
+// A speed bonus that shrinks from `max` to 0 over `secs` seconds.
+SJ.speedBonus = function (t, secs, max) { return Math.max(0, Math.round((max || 10) * (1 - t / secs))); };
+
 // Floating "+10" style messages.
 function Popups() { this.list = []; }
 Popups.prototype.add = function (text, x, y, color, size) {
