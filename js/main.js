@@ -1,6 +1,6 @@
 // Brain Rush 腦力衝刺 (was Science Journey 科學之旅). Game flow: menu (pick a subject tab, then a stage) -> intro
 // (goal, controls, 3-2-1) -> play -> results -> menu. One player.
-// Look: dark science-lab theme (js/ui.js). Sound: js/sound.js. Hint button: Y / X on a pad, H on keyboard, 💡 on touch.
+// Look: dark science-lab theme (js/ui.js). Sound: js/sound.js. No hint button (removed 8 Dec: the user wants a clean screen; a wrong move still shows the right answer).
 (function () {
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d');
@@ -10,25 +10,25 @@
   var LANG_LABEL = { en: 'English', zhs: '简体中文', zht: '繁體中文' };
   var RESULTS_TIME = 15;                      // seconds before results return to the menu
   var INTRO_TIME = 7;                         // goal + controls, then 3-2-1 (A skips to the countdown)
-  var HINT_TIME = 5;                          // seconds a hint stays on screen
 
   var S = {
     screen: 'menu', focus: 0, langIdx: 0,     // focus: -1 = language buttons, -2 = subject tabs, 0.. = cards of the subject
-    subj: 0,                                  // which subject tab (index in SJ.subjects())
+    subj: 0, starHold: 0,                     // which subject tab (index in SJ.subjects()); ★ hold time
     stageIdx: 0, stage: null, timer: 0, score: 0, rank: 'C', place: 0, top: [],
-    fact: null, newHigh: false, doneDelay: 0, hintT: 0, lastBeep: 99,
+    fact: null, newHigh: false, doneDelay: 0, lastBeep: 99,
     barIdx: 0,                                // on the top bar: 0-2 = languages, 3 = music on/off
     resIdx: 0,                                // results: 0 = play again, 1 = choose another mission
     banner: null, lastLevel: 1, lastFever: false, rush: false, musicT: 0
   };
-  var hit = { langs: [], cards: [], music: null, res: [], tabs: [] };   // clickable areas, filled while drawing
+  var hit = { langs: [], cards: [], music: null, res: [], tabs: [], star: null };
+  var STAR_HOLD = 2;                                   // seconds to hold A on the ★ (staff only: keyboard games)   // clickable areas, filled while drawing
 
   function lang() { return LANGS[S.langIdx]; }
   function T(k) { return SJ.btn(SJ.t(lang(), k)); }     // {A} / {Y} -> the right button names
   // the stages of the current subject tab, as indices into SJ.STAGES
   function subjList() { var subs = SJ.subjects(); return SJ.stagesOf(subs[Math.min(S.subj, subs.length - 1)] || 'sci'); }
   function hasTabs() { return SJ.subjects().length > 1; }
-  function cols() { var n = subjList().length; return n <= 5 ? n : 4; }
+  function cols() { var n = subjList().length; return n <= 6 ? n : 4; }
   function sz(base) { return Math.max(11, base * Math.min(W / 1600, H / 900)); }
 
   function resize() {
@@ -61,6 +61,7 @@
     }
     if (S.screen !== 'menu') return;
     if (inside(hit.music)) { S.focus = -1; S.barIdx = 3; SJ.Music.toggle(); SJ.sfx('move'); return; }
+    if (inside(hit.star)) { toggleSecret(); return; }
     var picked = -1;
     hit.langs.forEach(function (r, k) { if (inside(r)) picked = k; });
     if (picked >= 0) { S.langIdx = picked; S.barIdx = picked; S.focus = -1; SJ.sfx('move'); return; }
@@ -81,11 +82,49 @@
   function setTop(k, list) { memTop[k] = list; try { localStorage.setItem('sj_top_' + dayKey() + '_' + k, JSON.stringify(list)); } catch (e) {} }
 
   // ── flow ──
+  // How wide a stage's play area may be (virtual px, height is always 900): as wide as the screen, 800–1600.
+  // Only stages that support it use it (st.vw); the others stay 800 wide with info panels at the sides.
+  // iPad touch: the room between the D-pad and the A button, so the buttons never cover the game.
+  function playVW() {
+    var touch = !!(SJ.Touch && SJ.Touch.active()), aw = touch ? W - 278 - 176 : W;
+    return Math.max(SJ.VW, Math.min(1600, Math.floor(aw / H * SJ.VH / 10) * 10));
+  }
+  // ── the maths teacher's web games: shown full screen in an iframe over the game (the page never closes) ──
+  var ext = null;
+  function openExt(k) {
+    var def = SJ.STAGES[k];
+    if (!ext) {
+      ext = document.createElement('div');
+      ext.style.cssText = 'position:fixed;inset:0;z-index:20;background:#000;display:none';
+      ext.innerHTML = '<iframe allow="fullscreen; autoplay; gamepad" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>' +
+        '<button style="position:absolute;top:26px;left:50%;transform:translateX(-50%);z-index:2;padding:8px 18px;border-radius:12px;' +
+        'border:2px solid rgba(255,255,255,0.7);background:rgba(6,10,23,0.72);color:#fff;font:700 18px system-ui,sans-serif;cursor:pointer"></button>';
+      document.body.appendChild(ext);
+      ext.querySelector('button').addEventListener('click', closeExt);
+    }
+    var fr = ext.querySelector('iframe');
+    ext.querySelector('button').textContent = T('extBack');
+    fr.src = def.url;
+    fr.onload = function () { try { fr.focus(); } catch (e) {} };            // keys go straight to the game
+    ext.style.display = 'block';
+    S.stageIdx = k; S.screen = 'ext';
+    SJ.Music.play(null); SJ.sfx('select');
+  }
+  function closeExt() {
+    if (!ext || S.screen !== 'ext') return;
+    var fr = ext.querySelector('iframe');
+    fr.src = 'about:blank';                                       // stops the game and its sound
+    ext.style.display = 'none';
+    toMenu();
+    try { window.focus(); canvas.focus(); } catch (e) {}
+  }
   function startStage(k) {
     var def = SJ.STAGES[k];
+    if (def.url) { openExt(k); return; }
     S.stageIdx = k;
+    SJ.stageVW = playVW();                            // stages that can be wide read this (see playVW)
     S.stage = def.make((Date.now() & 0x7fffffff) || 1, 1, lang(), def.time);
-    S.screen = 'intro'; S.timer = INTRO_TIME; S.doneDelay = 0; S.hintT = 0; S.lastBeep = 99;
+    S.screen = 'intro'; S.timer = INTRO_TIME; S.doneDelay = 0; S.lastBeep = 99;
     S.banner = null; S.lastLevel = 1; S.lastFever = false; S.rush = false; S.resIdx = 0;
     SJ.FX.clear();
     SJ.sfx('select');
@@ -104,6 +143,13 @@
     S.screen = 'results'; S.timer = RESULTS_TIME; S.resIdx = 0; S.musicT = 2.2;
     SJ.Music.play(null); SJ.Music.duck(false);
     SJ.sfx(S.newHigh ? 'record' : 'end');
+  }
+  // ★: show / hide the maths teacher's keyboard games (secret stages) without changing any stage numbers
+  function toggleSecret() {
+    SJ.showSecret = !SJ.showSecret;
+    S.subj = Math.max(0, Math.min(S.subj, SJ.subjects().length - 1));
+    if (S.focus >= 0) S.focus = Math.min(S.focus, subjList().length - 1);
+    SJ.sfx(SJ.showSecret ? 'select' : 'move');
   }
   function toMenu() {                                           // back to the same subject tab and card
     S.screen = 'menu';
@@ -134,6 +180,7 @@
     var p = combined();
     if (p.aPressed || p.hintPressed || p.left || p.right || p.up || p.down) SJ.Sound.unlock();   // try to start sound
     var back = SJ.Input.escPressed() || p.startPressed;
+    if (S.screen === 'ext') { if (back) closeExt(); return; }       // the teacher's game: Start / Esc / ✕ comes back
     if (back && S.screen !== 'menu') { toMenu(); return; }
     if (S.screen === 'menu') {
       var before = S.focus + ':' + S.langIdx + ':' + S.subj, tabs = hasTabs();
@@ -145,6 +192,10 @@
         if (S.barIdx < LANGS.length) S.langIdx = S.barIdx;
         if (p.aPressed && S.barIdx === LANGS.length) SJ.Music.toggle();
         else if (p.down || p.aPressed || back) S.focus = tabs ? -2 : 0;
+      } else if (S.focus === -3) {                            // on the ★ (bottom-right): HOLD A for 2 s shows / hides the teacher's games
+        if (p.aHeld && S.starHold >= 0) { S.starHold += dt; if (S.starHold >= STAR_HOLD) { toggleSecret(); S.starHold = -1; } }
+        else if (!p.aHeld) S.starHold = 0;                      // (a student who just presses A does nothing)
+        if (p.up || p.left || back) { S.focus = Math.max(0, subjList().length - 1); S.starHold = 0; }
       } else if (S.focus === -2) {                            // on the subject tabs: ←→ switches the subject at once
         var ns = SJ.subjects().length;
         if (p.left && S.subj > 0) S.subj--;
@@ -161,6 +212,7 @@
           if (row > 0) S.focus -= c; else if (tabs) S.focus = -2; else { S.focus = -1; S.barIdx = S.langIdx; }
         }
         if (p.down && row < lastRow) S.focus = Math.min(n - 1, S.focus + c);
+        else if (p.down) S.focus = -3;                          // below the cards: the ★
         if (p.aPressed) { startStage(list[S.focus]); return; }
       }
       if (before !== S.focus + ':' + S.langIdx + ':' + S.subj || p.left || p.right) SJ.sfx('move');
@@ -171,14 +223,6 @@
       if (S.timer <= 3 && beat !== S.lastBeep && beat > 0) { S.lastBeep = beat; SJ.sfx('count'); SJ.Music.play(null); }
       if (S.timer <= 0) { S.screen = 'play'; S.timer = SJ.STAGES[S.stageIdx].time; S.lastBeep = 99; SJ.sfx('go'); SJ.Music.play('play'); }
     } else if (S.screen === 'play') {
-      // the hint pauses the game while it is on screen (A or the hint button closes it early)
-      if (S.hintT > 0) {
-        S.hintT = Math.max(0, S.hintT - dt);
-        if (p.aPressed || p.hintPressed) S.hintT = 0;
-        SJ.Music.duck(S.hintT > 0);
-        return;
-      }
-      if (p.hintPressed) { S.hintT = HINT_TIME; SJ.sfx('hint'); SJ.Music.duck(true); return; }
       S.timer -= dt;
       var secs = Math.ceil(S.timer);
       if (secs <= 5 && secs > 0 && secs !== S.lastBeep) { S.lastBeep = secs; SJ.sfx('tick'); }
@@ -217,13 +261,12 @@
     UI.grid(ctx, 0, 0, W, H, t, sz(64));
     if (lang() !== 'en') SJ.text(ctx, 'B R A I N   R U S H', W / 2, H * 0.055, sz(20), C.dim, 'center', '600');
     UI.glowText(ctx, T('title'), W / 2, H * 0.13, sz(84), C.cyan, 'center', '800');
-    SJ.text(ctx, T('subtitle'), W / 2, H * 0.205, sz(30), C.text, 'center', '500');
 
     var tabs = hasTabs();
     if (tabs) drawTabs(); else hit.tabs = [];
     var list = subjList(), n = list.length, c = cols(), rows = Math.ceil(n / c), gap = sz(24);
     var cw = Math.min(sz(290), (W * 0.94 - (c - 1) * gap) / c), ch = rows > 1 ? sz(250) : (tabs ? sz(370) : sz(400));
-    var x0 = W / 2 - (c * cw + (c - 1) * gap) / 2, y0 = tabs ? H * 0.355 : H * 0.27;
+    var x0 = W / 2 - (c * cw + (c - 1) * gap) / 2, y0 = tabs ? H * 0.325 : H * 0.25;
     hit.cards = [];
     list.forEach(function (gi, k) {
       var def = SJ.STAGES[gi];
@@ -234,23 +277,37 @@
       ctx.fillStyle = on ? 'rgba(24,36,72,0.97)' : C.panel; rr(x, y, cw, ch, sz(20)); ctx.fill();
       ctx.strokeStyle = col; ctx.globalAlpha = on ? 1 : 0.45; ctx.lineWidth = on ? 4 : 2; ctx.stroke();
       ctx.restore();
-      UI.icon(ctx, def.key, x + cw / 2, y + ch * 0.25, Math.min(cw * 0.42, ch * 0.3), col);
-      SJ.fitText(ctx, T(def.key), x + cw / 2, y + ch * 0.53, cw * 0.9, sz(30), C.text);
-      if (def.tag) SJ.fitText(ctx, T(def.tag), x + cw / 2, y + ch * 0.63, cw * 0.88, sz(19), C.dim, 'center', '500');
+      // clean cards (user, 8 Dec): icon, name, time, today's best. No description line (the tag texts stay in i18n.js, unused)
+      UI.icon(ctx, def.key, x + cw / 2, y + ch * 0.28, Math.min(cw * 0.44, ch * 0.32), col);
+      SJ.fitText(ctx, T(def.key), x + cw / 2, y + ch * 0.585, cw * 0.9, sz(30), C.text);
       ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(x + cw * 0.1, y + ch * 0.71, cw * 0.8, 1);
-      SJ.text(ctx, def.time + 's', x + cw / 2, y + ch * 0.79, sz(22), C.dim, 'center', '600');
-      var top = getTop(def.key);
-      var best = top.length ? T('best') + ' ' + top[0] + '  ·  ' + SJ.rank(top[0], def.rank) : T('best') + ' —';
-      SJ.fitText(ctx, best, x + cw / 2, y + ch * 0.89, cw * 0.9, sz(21), C.amber, 'center', '700');
+      if (def.url) {                                             // the teacher's web game: what you need to play it
+        SJ.fitText(ctx, T(def.input), x + cw / 2, y + ch * 0.84, cw * 0.9, sz(21), C.amber, 'center', '700');
+      } else {
+        SJ.text(ctx, def.time + 's', x + cw / 2, y + ch * 0.79, sz(22), C.dim, 'center', '600');
+        var top = getTop(def.key);
+        var best = top.length ? T('best') + ' ' + top[0] + '  ·  ' + SJ.rank(top[0], def.rank) : T('best') + ' —';
+        SJ.fitText(ctx, best, x + cw / 2, y + ch * 0.89, cw * 0.9, sz(21), C.amber, 'center', '700');
+      }
       hit.cards.push([x, y, cw, ch]);
     });
 
     ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 4);
     if (S.focus >= 0 && list[S.focus] !== undefined) SJ.fitText(ctx, '▶ ' + T(SJ.STAGES[list[S.focus]].key) + '    ' + T('pressPlay'), W / 2, H * 0.86, W * 0.9, sz(34), C.text);
-    else SJ.fitText(ctx, T(S.focus === -2 ? 'subjHelp' : 'langHelp'), W / 2, H * 0.86, W * 0.9, sz(34), C.text);
+    else if (S.focus !== -3) SJ.fitText(ctx, T(S.focus === -2 ? 'subjHelp' : 'langHelp'), W / 2, H * 0.86, W * 0.9, sz(34), C.text);
     ctx.globalAlpha = 1;
     SJ.text(ctx, T(tabs ? 'menuHelp' : 'menuHelp1') + '     🎮 ' + SJ.Input.padCount(), W / 2, H * 0.925, sz(20), C.dim, 'center', '500');
     if (!SJ.Sound.ready()) SJ.text(ctx, T('clickSound'), W / 2, H * 0.97, sz(18), 'rgba(255,201,74,0.8)', 'center', '500');
+    // ★ bottom-right: shows / hides the maths teacher's keyboard games (dim when off, gold when on)
+    var sx = W - sz(56), sy = H - sz(52), sr = sz(26), sf = S.focus === -3;
+    if (sf) { ctx.save(); ctx.strokeStyle = C.amber; ctx.lineWidth = 3; ctx.shadowColor = C.amber; ctx.shadowBlur = 16;
+      ctx.beginPath(); ctx.arc(sx, sy, sr + sz(10), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      if (S.starHold > 0) {                                     // holding A: a ring fills up over 2 s
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = sz(5);
+        ctx.beginPath(); ctx.arc(sx, sy, sr + sz(16), -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, S.starHold / STAR_HOLD)); ctx.stroke();
+      } }
+    SJ.text(ctx, '★', sx, sy + sz(2), sr * 1.6, SJ.showSecret ? C.amber : (sf ? C.text : 'rgba(255,255,255,0.22)'), 'center', '800');
+    hit.star = [sx - sr - sz(12), sy - sr - sz(12), (sr + sz(12)) * 2, (sr + sz(12)) * 2];
     drawLangBar();
   }
 
@@ -260,7 +317,7 @@
   var SUBJ_KEY = { sci: 'subjSci', math: 'subjMath', eng: 'subjEng' };
   function drawTabs() {
     var subs = SJ.subjects(), tw = sz(230), th = sz(58), gap = sz(18), on = S.focus === -2;
-    var x0 = W / 2 - (subs.length * tw + (subs.length - 1) * gap) / 2, y = H * 0.25;
+    var x0 = W / 2 - (subs.length * tw + (subs.length - 1) * gap) / 2, y = H * 0.215;
     hit.tabs = [];
     subs.forEach(function (sj, k) {
       var x = x0 + k * (tw + gap), cur = k === S.subj, col = SUBJ_COLOR[sj];
@@ -303,7 +360,7 @@
     UI.grid(ctx, 0, 0, W, H, t, sz(64));
     UI.icon(ctx, def.key, W / 2, H * 0.14, sz(130), col);
     UI.glowText(ctx, T(def.key), W / 2, H * 0.29, sz(72), col, 'center', '800');
-    var maxW = Math.min(W * 0.86, sz(1300)), y = H * 0.39;
+    var maxW = Math.min(W * 0.86, sz(1300)), y = H * 0.44;
     SJ.text(ctx, T('mission'), W / 2, y, sz(22), C.dim, 'center', '700'); y += sz(42);
     wrapLines(T(def.how), sz(36), maxW).forEach(function (ln) { SJ.text(ctx, ln, W / 2, y, sz(36), C.text, 'center', '500'); y += sz(48); });
     y += sz(14);
@@ -311,9 +368,6 @@
       SJ.text(ctx, T('controls'), W / 2, y, sz(22), C.dim, 'center', '700'); y += sz(40);
       SJ.fitText(ctx, T(def.keys), W / 2, y, maxW, sz(34), C.amber); y += sz(56);
     }
-    SJ.text(ctx, 'B ' + def.rank[0] + '    A ' + def.rank[1] + '    S ' + def.rank[2], W / 2, y, sz(26), C.dim, 'center', '700'); y += sz(44);
-    SJ.fitText(ctx, T('feverHow'), W / 2, y, maxW, sz(26), C.mag, 'center', '700'); y += sz(40);
-    SJ.text(ctx, T('hintHow'), W / 2, y, sz(24), C.dim, 'center', '500');
     if (S.timer > 3) {
       ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 5);
       SJ.text(ctx, T('skip'), W / 2, H * 0.9, sz(28), C.text, 'center', '600');
@@ -324,60 +378,52 @@
     }
   }
 
-  // The stage is drawn in its own 800 x 900 area in the middle; the bars at the sides become info panels.
+  // The stage is drawn in its own VW x 900 area in the middle (VW = 800, or wider for stages with st.vw);
+  // the bars at the sides become info panels when there is room for them.
   function drawPlay() {
-    var def = SJ.STAGES[S.stageIdx], t = now(), L = lang();
+    var def = SJ.STAGES[S.stageIdx], t = now(), VW = S.stage.vw || SJ.VW;
+    SJ.curVW = VW;
     UI.grid(ctx, 0, 0, W, H, t, sz(64));
     var touch = !!(SJ.Touch && SJ.Touch.active());
-    var s = Math.min(W / SJ.VW, H / SJ.VH), fw = SJ.VW * s, fx = (W - fw) / 2, fy = (H - SJ.VH * s) / 2;
-    // iPad: fit the play area BETWEEN the D-pad (bottom-left, 270 px wide) and the A / 💡 buttons (right, 168 px),
+    var s = Math.min(W / VW, H / SJ.VH), fw = VW * s, fx = (W - fw) / 2, fy = (H - SJ.VH * s) / 2;
+    // iPad: fit the play area BETWEEN the D-pad (bottom-left, 270 px wide) and the A button (right, 168 px),
     // so the buttons never cover the game (before, the D-pad covered the left boxes and labels).
     var TL = 278, TR = 176;
     if (touch && W - TL - TR >= 420) {
-      s = Math.min((W - TL - TR) / SJ.VW, H / SJ.VH); fw = SJ.VW * s;
+      s = Math.min((W - TL - TR) / VW, H / SJ.VH); fw = VW * s;
       fx = TL + (W - TL - TR - fw) / 2; fy = (H - SJ.VH * s) / 2;
     }
     var p0 = stagePlayer(), score = S.stage.score(0), secs = Math.max(0, Math.ceil(S.timer));
-    var struggling = (p0.wrongRow || 0) >= 2 && S.hintT <= 0;
     var fev = SJ.fever(p0), sh = SJ.FX.offset();
     ctx.save();
     ctx.translate(fx, fy); ctx.scale(s, s);
-    ctx.beginPath(); ctx.rect(0, 0, SJ.VW, SJ.VH); ctx.clip();
+    ctx.beginPath(); ctx.rect(0, 0, VW, SJ.VH); ctx.clip();
     ctx.save(); ctx.translate(sh[0], sh[1]);
     S.stage.draw(ctx, 0);
     SJ.FX.draw(ctx);
     ctx.restore();
     if (fev) {                                                 // FEVER: pulsing magenta frame
       ctx.save(); ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 10); ctx.strokeStyle = C.mag; ctx.lineWidth = 10;
-      ctx.shadowColor = C.mag; ctx.shadowBlur = 30; ctx.strokeRect(5, 85, SJ.VW - 10, SJ.VH - 90); ctx.restore();
+      ctx.shadowColor = C.mag; ctx.shadowBlur = 30; ctx.strokeRect(5, 85, VW - 10, SJ.VH - 90); ctx.restore();
     }
     if (S.banner) {                                            // LEVEL / FEVER / last 10 s
       var bt = S.banner.t, sc = bt < 0.18 ? 0.5 + bt / 0.18 * 0.6 : (bt < 0.3 ? 1.1 - (bt - 0.18) / 0.12 * 0.1 : 1);
       ctx.globalAlpha = bt > 1.2 ? Math.max(0, 1 - (bt - 1.2) / 0.4) : 1;
-      ctx.fillStyle = 'rgba(6,10,23,0.75)'; ctx.fillRect(0, 380, SJ.VW, 110);
-      UI.glowText(ctx, S.banner.text, 400, 435, S.banner.size * sc, S.banner.color, 'center', '800');
+      ctx.fillStyle = 'rgba(6,10,23,0.75)'; ctx.fillRect(0, 380, VW, 110);
+      UI.glowText(ctx, S.banner.text, VW / 2, 435, S.banner.size * sc, S.banner.color, 'center', '800');
       ctx.globalAlpha = 1;
     }
     // top bar inside the play area
-    ctx.fillStyle = 'rgba(6,10,23,0.97)'; ctx.fillRect(0, 0, SJ.VW, 80);
-    ctx.fillStyle = def.color || C.cyan; ctx.fillRect(0, 78, SJ.VW, 2);
+    ctx.fillStyle = 'rgba(6,10,23,0.97)'; ctx.fillRect(0, 0, VW, 80);
+    ctx.fillStyle = def.color || C.cyan; ctx.fillRect(0, 78, VW, 2);
     SJ.text(ctx, T('score') + ' ' + score, 20, 40, 32, C.cyan, 'left', '800');
-    SJ.text(ctx, secs + 's', SJ.VW - 20, 40, 34, secs <= 10 ? C.red : C.text, 'right', '800');
+    SJ.text(ctx, secs + 's', VW - 20, 40, 34, secs <= 10 ? C.red : C.text, 'right', '800');
     var combo = p0.streak || 0;
-    if (struggling) { ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 6); SJ.fitText(ctx, T('needHint'), 400, 40, 360, 26, C.amber); ctx.globalAlpha = 1; }
-    else if (fev) UI.glowText(ctx, 'FEVER ×2  ·  COMBO ' + combo, 400, 40, 28, C.mag, 'center', '800', 12);
-    else if (combo >= 2) UI.glowText(ctx, 'COMBO ×' + combo, 400, 40, 30, C.amber, 'center', '800', 12);
-    else SJ.text(ctx, T('hintBtn'), 400, 40, 22, C.dim, 'center', '600');
-    // hint box (asked for with the hint button)
-    if (S.hintT > 0) {
-      var key = S.stage.hintKey ? S.stage.hintKey(0) : def.hint;
-      var lines = wrapLines('💡 ' + SJ.t(L, key), 28, 700, '600');
-      ctx.globalAlpha = Math.min(1, S.hintT * 2);
-      ctx.fillStyle = 'rgba(6,10,23,0.55)'; ctx.fillRect(0, 80, SJ.VW, SJ.VH - 80);      // game paused
-      ctx.fillStyle = 'rgba(255,201,74,0.97)'; rr(30, 196, SJ.VW - 60, 24 + lines.length * 38, 16); ctx.fill();
-      lines.forEach(function (ln, k) { SJ.text(ctx, ln, 400, 196 + 12 + 19 + k * 38, 28, '#1a1300', 'center', '600'); });
-      SJ.text(ctx, T('hintClose'), 400, 196 + 40 + lines.length * 38, 20, '#ffffff', 'center', '600');
-      ctx.globalAlpha = 1;
+    if (fev) UI.glowText(ctx, 'FEVER ×2  ·  COMBO ' + combo, VW / 2, 40, 28, C.mag, 'center', '800', 12);
+    else if (combo >= 2) UI.glowText(ctx, 'COMBO ×' + combo, VW / 2, 40, 30, C.amber, 'center', '800', 12);
+    else if (fx < 150) {                                       // no side panels (wide play area): today's best to beat
+      var tb = getTop(def.key)[0];
+      if (tb !== undefined) SJ.text(ctx, T('best') + ' ' + tb, VW / 2, 40, 24, C.amber, 'center', '700');
     }
     ctx.restore();
     ctx.save(); ctx.shadowColor = def.color || C.cyan; ctx.shadowBlur = 20; ctx.strokeStyle = def.color || C.cyan; ctx.globalAlpha = 0.6; ctx.lineWidth = 2;
@@ -402,21 +448,19 @@
     SJ.text(ctx, T('rankL'), cx, H * Y[5], 22 * u, C.dim, 'center', '700');
     UI.glowText(ctx, rank, cx, H * Y[6], (touch ? 80 : 96) * u, rc, 'center', '800');
     var nextIdx = { C: 0, B: 1, A: 2 }[rank];
-    if (nextIdx !== undefined) {
+    // (touch: leave it out when the D-pad, 270 px from the bottom, would cover it — wide, short screens)
+    if (nextIdx !== undefined && !(touch && H * Y[7] + 14 * u > H - 276)) {
       var need = def.rank[nextIdx] - score, nr = ['B', 'A', 'S'][nextIdx];
       SJ.fitText(ctx, T('nextRank').replace('{N}', need).replace('{R}', nr), cx, H * Y[7], pw, 20 * u, C.dim, 'center', '600');
     }
-    // right panel: time, hint button, today's top 5 (with where you are now), controls
+    // right panel: time, today's top 5 (with where you are now), controls
     var rx = W - sideR / 2;
     SJ.text(ctx, 'TIME', rx, H * 0.07, 22 * u, C.dim, 'center', '700');
     UI.glowText(ctx, secs + 's', rx, H * 0.14, 64 * u, secs <= 10 ? C.red : C.text, 'center', '800');
-    ctx.globalAlpha = struggling ? 0.55 + 0.45 * Math.sin(t * 6) : 1;
-    SJ.fitText(ctx, struggling ? T('needHint') : T('hintBtn'), rx, H * 0.23, pwR, 24 * u, struggling ? C.amber : C.text, 'center', '700');
-    ctx.globalAlpha = 1;
-    SJ.text(ctx, T('todayTop'), rx, H * 0.31, 22 * u, C.dim, 'center', '700');
+    SJ.text(ctx, T('todayTop'), rx, H * 0.27, 22 * u, C.dim, 'center', '700');
     var live = score > 0 ? SJ.addTop(getTop(def.key), score) : { list: getTop(def.key), place: 0 }, rowH = H * 0.052;
     for (var k = 0; k < 5; k++) {
-      var y = H * 0.36 + k * rowH, you = live.place === k + 1 && score > 0;
+      var y = H * 0.32 + k * rowH, you = live.place === k + 1 && score > 0;
       var val = live.list[k];
       if (you) { ctx.fillStyle = 'rgba(59,232,255,0.18)'; rr(rx - pwR / 2, y - rowH * 0.45, pwR, rowH * 0.9, 8 * u); ctx.fill(); }
       SJ.text(ctx, '#' + (k + 1), rx - pwR * 0.38, y, 22 * u, you ? C.cyan : C.dim, 'left', '700');
@@ -485,7 +529,8 @@
     if (!lowFx && raw < 2) { slowT = raw > 1 / 35 ? slowT + raw : Math.max(0, slowT - raw); if (slowT > 3) lowEffects(); }
     try {
       update(dt);
-      if (S.screen === 'menu') drawMenu();
+      if (S.screen === 'ext') { /* the teacher's game is on top: nothing to draw */ }
+      else if (S.screen === 'menu') drawMenu();
       else if (S.screen === 'intro') drawIntro();
       else if (S.screen === 'play') drawPlay();
       else drawResults();

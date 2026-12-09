@@ -1,4 +1,6 @@
-// 水的三態（中一）— Unit 2: the heating curve as a game ("heating-curve run").
+// 水的三態 — Unit 2: the heating curve as a game ("heating-curve run").
+// WIDE (9 Dec): the graph is as wide as the screen allows (SJ.stageVW) — you see more gates coming — and taller
+// (no text bar at the top any more: the temperature is shown next to the pen, a missed gate shows what it needed).
 // The temperature–time graph scrolls to the left. ↑ (or →) heats the sample, ↓ (or ←) cools it; the longer you
 // hold, the faster the temperature changes. GATES come from the right: each one needs a state (冰 / 水 / 水汽)
 // AND a temperature band. Steer the line through the gap: +10, through the middle +5 more (then combo / FEVER).
@@ -53,9 +55,12 @@
 
   SJ.makeWater = function (seed, n, lang, duration) {
     var r = SJ.rng(seed ^ 0x3a7e);
-    var PEN_X = 230, GX0 = 60, GX1 = 790, GY0 = 200, GY1 = 840, V = [120, 165];
-    var FIRST = 3.2, GAP = [3.4, 2.3], HW = [14, 11, 8], MARGIN = [0.75, 0.6, 0.45];
-    var st = { elapsed: 0, duration: duration || 45, dist: 0 };
+    var VWS = Math.max(SJ.VW, Math.min(1600, SJ.stageVW || SJ.VW));
+    var PEN_X = 230, GX0 = 60, GX1 = VWS - 20, GY0 = 120, GY1 = 860, V = [120, 165];
+    // 10 Dec: the gaps between gates are filled with ⭐ stars (+3 each, random temperatures) so 45 s never feels empty.
+    // (Closer gates were tried: a player who reacts 0.3 s late could not reach some of them — unfair, so not used.)
+    var FIRST = 3.0, GAP = [3.4, 2.3], HW = [14, 11, 8], MARGIN = [0.75, 0.6, 0.45];
+    var st = { elapsed: 0, duration: duration || 45, dist: 0, vw: VWS };
     st.done = function () { return false; };
     st.level = function () { var f = st.elapsed / st.duration; return f < 0.3 ? 1 : (f < 0.65 ? 2 : 3); };
     function speed() { return SJ.lerp(V[0], V[1], st.elapsed / st.duration); }
@@ -96,10 +101,10 @@
     for (var i = 0; i < n; i++) {
       var b = { T: 20, s: 1, prog: 0, hold: 0, dir: 0 };
       P.push({ b: b, score: 0, streak: 0, wrongRow: 0, reveal: null, pop: new SJ.Popups(), hist: [], gates: [],
-               passed: 0, missed: 0 });
+               passed: 0, missed: 0, stars: [], starsGot: 0 });
     }
     // the same gates for every player: first a warm-water gate, then boiling, then random
-    var gates = [];
+    var gates = [], stars = [];
     function addGate() {
       var last = gates[gates.length - 1], g;
       if (!last) g = Object.assign(band(1, 1, 62), { d: FIRST * V[0] });
@@ -109,10 +114,18 @@
         g.d = last.d + gapT * speed(); g.gap = gapT;
       }
       g.mid = (g.lo + g.hi) / 2;
+      // ⭐ stars between this gate and the one before: near the line from one gap to the next, sometimes a bit off it
+      if (last) {
+        var nStar = r() < 0.35 ? 2 : 1;
+        for (var k = 1; k <= nStar; k++) {
+          var f = k / (nStar + 1), T = SJ.lerp(last.mid, g.mid, f) + (r() * 2 - 1) * 18;
+          stars.push({ d: last.d + (g.d - last.d) * f, T: Math.max(-22, Math.min(125, T)) });
+        }
+      }
       gates.push(g);
     }
     while (gates.length < 3) addGate();
-    st.gates = gates;
+    st.gates = gates; st.stars = stars;
 
     function label(s, T) { return (T === undefined ? '' : Math.round(T) + '°C ') + SJ.t(lang, STATE_KEYS[s]); }
     function range(g) { return SJ.t(lang, STATE_KEYS[g.s]) + ' ' + Math.round(g.lo) + '~' + Math.round(g.hi) + '°C'; }
@@ -146,9 +159,16 @@
             p.passed++;
           } else {
             SJ.oops(p, 7); p.missed++;
-            p.reveal = { text: SJ.t(lang, 'now') + ' ' + label(b.s, b.T) + '  →  ' + SJ.t(lang, 'need') + ' ' + range(g), t: 1.6 };
+            p.reveal = { text: SJ.t(lang, 'need') + '  ' + range(g), t: 1.6, s: g.s };
           }
           p.gates[k] = ok ? 1 : -1;
+        });
+        // a star reaches the line: caught if the temperature is within 6 °C (any state). +3, no combo change
+        stars.forEach(function (sr, k) {
+          if (p.stars[k] || st.dist < sr.d) return;
+          var got = Math.abs(b.T - sr.T) <= 6;
+          p.stars[k] = got ? 1 : -1;
+          if (got) { p.score += 3; p.starsGot++; p.pop.add('⭐+3', PEN_X + 50, gy(b.T) - 26, '#ffd84a', 28); SJ.sfx('ok', 1); if (SJ.FX) SJ.FX.burst(PEN_X, gy(b.T), '#ffd84a', 10); }
         });
       });
     };
@@ -167,7 +187,7 @@
 
     st.draw = function (ctx, i) {
       var p = P[i], b = p.b, t = st.elapsed;
-      SJ.UI.grid(ctx, 0, 80, SJ.VW, SJ.VH - 80, t, 50);
+      SJ.UI.grid(ctx, 0, 80, VWS, SJ.VH - 80, t, 50);
       // state zones behind the graph
       ctx.fillStyle = 'rgba(155,231,255,0.07)'; ctx.fillRect(GX0, gy(0), GX1 - GX0, GY1 - gy(0));
       ctx.fillStyle = 'rgba(59,139,255,0.06)'; ctx.fillRect(GX0, gy(100), GX1 - GX0, gy(0) - gy(100));
@@ -198,6 +218,14 @@
           SJ.fitText(ctx, SJ.t(lang, STATE_KEYS[g.s]), lx, my + 12, 70, 18, col, 'center', '700');
         }
       });
+      // ⭐ stars still to catch
+      stars.forEach(function (sr, k) {
+        var x = gxOf(sr.d), got = p.stars[k];
+        if (x < GX0 - 20 || x > GX1 + 20 || got === 1) return;
+        ctx.save(); ctx.globalAlpha = got === -1 ? 0.25 : 1;
+        SJ.emoji(ctx, '⭐', x, gy(sr.T), 34 + 3 * Math.sin(t * 6 + k));
+        ctx.restore();
+      });
       // the heating curve so far
       ctx.save(); ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.shadowBlur = 12;
       for (var k = 1; k < p.hist.length; k++) {
@@ -216,22 +244,20 @@
         var key = b.dir > 0 ? (b.s === 0 ? 'melt' : 'boil') : (b.s === 2 ? 'condense' : 'freeze');
         ctx.strokeStyle = '#ffc94a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(PEN_X, py, 20, -Math.PI / 2, -Math.PI / 2 + b.prog * Math.PI * 2); ctx.stroke();
         SJ.UI.glowText(ctx, SJ.t(lang, key) + '…', PEN_X + 30, py - 34, 26, '#ffc94a', 'left', '800', 8);
+      } else {                                                   // the temperature and state, right next to the pen
+        var ly = Math.max(GY0 + 24, Math.min(GY1 - 24, py - 34));
+        stateIcon(ctx, b.s, PEN_X + 40, ly, 0.9);
+        SJ.UI.glowText(ctx, Math.round(b.T) + '°C', PEN_X + 60, ly, 30, '#ffffff', 'left', '800', 8);
       }
-      // header: now + next gate
-      ctx.fillStyle = 'rgba(6,10,23,0.94)'; ctx.fillRect(0, 80, SJ.VW, 110);
+      // ↑ / ↓ cues on the left of the pen: what the buttons do
+      SJ.text(ctx, '▲', PEN_X - 40, py - 26, 22, b.dir > 0 ? '#ff9f43' : 'rgba(255,159,67,0.45)', 'center', '800');
+      SJ.text(ctx, '▼', PEN_X - 40, py + 26, 22, b.dir < 0 ? '#7fd8ff' : 'rgba(127,216,255,0.45)', 'center', '800');
+      // a missed gate: what it needed (small, at the top of the graph)
       if (p.reveal) {
-        ctx.fillStyle = 'rgba(160,20,50,0.95)'; ctx.fillRect(0, 80, SJ.VW, 110);
-        SJ.fitText(ctx, p.reveal.text, 400, 135, SJ.VW - 40, 32, '#fff');
-      } else {
-        SJ.text(ctx, SJ.t(lang, 'now'), 30, 112, 20, '#8391b8', 'left', '700');
-        stateIcon(ctx, b.s, 50, 154, 1.2);
-        SJ.UI.glowText(ctx, Math.round(b.T) + '°C', 80, 154, 42, '#ffffff', 'left', '800', 8);
-        SJ.fitText(ctx, SJ.t(lang, STATE_KEYS[b.s]), 300, 154, 150, 30, STATE_LINE[b.s] === '#ffffff' ? '#e8f1ff' : STATE_LINE[b.s], 'center');
-        var ng = st.nextGate(i);
-        if (ng) {
-          SJ.text(ctx, SJ.t(lang, 'nextGate'), 560, 112, 20, '#8391b8', 'center', '700');
-          SJ.fitText(ctx, range(ng), 560, 154, 300, 32, ['#9be7ff', '#3b8bff', '#ffffff'][ng.s]);
-        }
+        var rw = Math.min(560, VWS - 200);
+        ctx.fillStyle = 'rgba(30,110,50,0.92)'; SJ.UI.roundRect(ctx, PEN_X + 60, GY0 + 6, rw, 56, 14); ctx.fill();   // what was needed: green
+        stateIcon(ctx, p.reveal.s, PEN_X + 92, GY0 + 34, 0.9);
+        SJ.fitText(ctx, p.reveal.text, PEN_X + 60 + rw / 2 + 16, GY0 + 34, rw - 80, 28, '#fff');
       }
       p.pop.draw(ctx);
     };

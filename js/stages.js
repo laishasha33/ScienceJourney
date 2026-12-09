@@ -441,31 +441,48 @@ SJ.makeAcid = function (seed, n, lang, duration) {
 };
 
 // ───────────────────────── Stage 3: Bend the Light ─────────────────────────
+// WIDE (9 Dec): on a wide screen the mirror moves towards the middle; targets keep the same distances from it, so it
+// is not harder (at 800 wide everything is exactly as before). No "practice" text line: the first 2 targets just show the whole beam.
 SJ.makeLight = function (seed, n, lang, duration) {
-  var r = SJ.rng(seed ^ 0x51ed27), targets = [];
+  var VWS = Math.max(SJ.VW, Math.min(1600, SJ.stageVW || SJ.VW)), MX = M.x + (VWS - SJ.VW) * 0.45, MY = M.y;
+  var r = SJ.rng(seed ^ 0x51ed27), targets = [], spread = 120;          // same distances as at 800 wide (same difficulty)
   for (var k = 0; k < 200; k++) {
     var ang = (r() * 2 - 1) * (130 * Math.PI / 180);
-    var dist = 200 + r() * 120;
-    targets.push({ x: M.x + Math.cos(ang) * dist, y: Math.max(200, Math.min(830, M.y + Math.sin(ang) * dist)) });
+    var dist = 200 + r() * spread;
+    targets.push({ x: Math.max(110, Math.min(VWS - 60, MX + Math.cos(ang) * dist)), y: Math.max(200, Math.min(830, MY + Math.sin(ang) * dist)) });
   }
+  // 3 TARGETS at once (10 Dec, more fun + choice): big (20 pts), medium (25), small (30) — hit any of them; a hit target
+  // is replaced by a new one (never on top of the others). Through the centre: BULLSEYE +10.
+  var SIZES = [{ r: 40, pts: 20, col: '#ff4d6d' }, { r: 31, pts: 25, col: '#ff922b' }, { r: 23, pts: 30, col: '#ffd84a' }];
   var P = [];
-  for (var i = 0; i < n; i++) P.push({ angle: Math.PI / 4, idx: 0, score: 0, streak: 0, wrongRow: 0, pop: new Popups(), fire: 0, cool: 0 });
-  var st = { elapsed: 0, duration: duration || 60, targets: targets };
+  for (var i = 0; i < n; i++) P.push({ angle: Math.PI / 4, idx: 0, score: 0, streak: 0, wrongRow: 0, pop: new Popups(), fire: 0, cool: 0,
+                                       live: [], next: 0 });
+  function newTarget(p, kind) {                             // the next pool place that is not too close to the other targets
+    for (var tries = 0; tries < 40; tries++) {
+      var tg = targets[p.next % targets.length]; p.next++;
+      var ok = p.live.every(function (o) { return !o || Math.hypot(o.x - tg.x, o.y - tg.y) > 150; });
+      if (ok || tries === 39) return { x: tg.x, y: tg.y, kind: kind, r: SIZES[kind].r, born: st.elapsed, ph: tries };
+    }
+  }
+  var st = { elapsed: 0, duration: duration || 60, targets: targets, vw: VWS };
+  P.forEach(function (p) { for (var k = 0; k < 3; k++) p.live.push(newTarget(p, k)); });
   st.done = function () { return false; };
   var SRC_X = 40, TR = 36, BULL = 13;
   // level 1 (first 2 targets): the whole reflected beam is shown, to learn how it moves.
   // level 2: the preview gets shorter with every hit (use i = r). level 3 (from the 7th hit): the target drifts.
   st.level = function (i) { var k = P[i || 0].idx; return k < 2 ? 1 : (k < 6 ? 2 : 3); };
-  st.targetPos = function (p) {
-    var tg = targets[p.idx];
+  // where target j is now (from the 7th hit the targets drift slowly)
+  st.targetPos = function (p, j) {
+    var tg = p.live[j || 0];
     if (p.idx < 6) return tg;
-    return { x: Math.max(90, Math.min(760, tg.x + 46 * Math.sin(st.elapsed * 0.9))), y: Math.max(200, Math.min(830, tg.y + 34 * Math.cos(st.elapsed * 0.7))) };
+    var ph = j * 2.1 + tg.ph;
+    return { x: Math.max(90, Math.min(VWS - 40, tg.x + 46 * Math.sin(st.elapsed * 0.9 + ph))), y: Math.max(200, Math.min(830, tg.y + 34 * Math.cos(st.elapsed * 0.7 + ph))), r: tg.r, kind: tg.kind };
   };
   st.reach = function (p) { return p.idx < 2 ? 1400 : Math.max(80, 320 - (p.idx - 2) * 32); };
 
-  function srcY() { return M.y + 230 * Math.sin(st.elapsed * 0.7); }
+  function srcY() { return MY + 230 * Math.sin(st.elapsed * 0.7); }
   function beam(p) {
-    var sy = srcY(), dx = M.x - SRC_X, dy = M.y - sy, len = Math.hypot(dx, dy);
+    var sy = srcY(), dx = MX - SRC_X, dy = MY - sy, len = Math.hypot(dx, dy);
     dx /= len; dy /= len;
     var rf = SJ.reflect(dx, dy, p.angle);
     return { sy: sy, rdx: rf.dx, rdy: rf.dy };
@@ -479,17 +496,21 @@ SJ.makeLight = function (seed, n, lang, duration) {
       p.pop.update(dt);
       p.fire = Math.max(0, p.fire - dt); p.cool = Math.max(0, p.cool - dt);
       if (inp.aPressed && p.cool <= 0) {
-        var b = beam(p), tg = st.targetPos(p);
-        var hit = SJ.rayPointDist(M.x, M.y, b.rdx, b.rdy, tg.x, tg.y);
+        var b = beam(p), best = -1, bestT = 1e9, bestD = 0;
+        p.live.forEach(function (o, j) {                              // the first target along the reflected beam
+          var tg = st.targetPos(p, j), hit = SJ.rayPointDist(MX, MY, b.rdx, b.rdy, tg.x, tg.y);
+          if (hit && hit.d < o.r + 6 && hit.t < bestT) { best = j; bestT = hit.t; bestD = hit.d; }
+        });
         p.fire = 0.3; p.cool = 0.45;
-        if (hit && hit.d < TR + 6) {
-          var bull = hit.d < BULL;                                    // through the centre: BULLSEYE +10
-          SJ.award(p, bull ? 30 : 20, { x: tg.x, y: tg.y - 40, color: bull ? '#ffd84a' : '#a3ff4f', perfect: bull, size: 36,
+        if (best >= 0) {
+          var o = p.live[best], tp = st.targetPos(p, best), sz = SIZES[o.kind], bull = bestD < o.r * 0.36;   // through the centre: +10
+          SJ.award(p, sz.pts + (bull ? 10 : 0), { x: tp.x, y: tp.y - 40, color: bull ? '#ffd84a' : '#a3ff4f', perfect: bull, size: 36,
             label: SJ.t(lang, bull ? 'bullseye' : 'hit') });
           p.idx++;
+          p.live[best] = null; p.live[best] = newTarget(p, o.kind);
         } else {
           SJ.oops(p, 6);
-          p.pop.add(SJ.t(lang, 'miss'), tg.x, tg.y - 40, '#ffc94a', 34);   // no points lost
+          p.pop.add(SJ.t(lang, 'miss'), MX + b.rdx * 160, MY + b.rdy * 160, '#ffc94a', 34);   // no points lost
         }
       }
     });
@@ -497,13 +518,16 @@ SJ.makeLight = function (seed, n, lang, duration) {
 
   st.draw = function (ctx, i) {
     var p = P[i];
-    SJ.UI.grid(ctx, 0, 80, SJ.VW, SJ.VH - 80, st.elapsed, 50);
-    var b = beam(p), tg = st.targetPos(p);
-    // target
-    var pulse = 1 + 0.08 * Math.sin(st.elapsed * 6);
-    ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(tg.x, tg.y, TR * pulse, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(tg.x, tg.y, TR * 0.62 * pulse, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(tg.x, tg.y, TR * 0.28 * pulse, 0, Math.PI * 2); ctx.fill();
+    SJ.UI.grid(ctx, 0, 80, VWS, SJ.VH - 80, st.elapsed, 50);
+    var b = beam(p);
+    // the 3 targets (big red 20, medium orange 25, small gold 30) + their points
+    p.live.forEach(function (o, j) {
+      var tg = st.targetPos(p, j), R = o.r * (1 + 0.08 * Math.sin(st.elapsed * 6 + j)) * Math.min(1, (st.elapsed - o.born) / 0.25 + 0.2), c = SIZES[o.kind].col;
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(tg.x, tg.y, R, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(tg.x, tg.y, R * 0.62, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(tg.x, tg.y, R * 0.28, 0, Math.PI * 2); ctx.fill();
+      SJ.text(ctx, String(SIZES[o.kind].pts), tg.x, tg.y - o.r - 18, 20, c, 'center', '800');
+    });
     // laser box
     ctx.fillStyle = '#888'; ctx.fillRect(SRC_X - 30, b.sy - 18, 50, 36);
     ctx.fillStyle = '#e63946'; ctx.fillRect(SRC_X + 10, b.sy - 8, 12, 16);
@@ -516,20 +540,21 @@ SJ.makeLight = function (seed, n, lang, duration) {
     // the reflected beam is only shown in full when firing; its preview gets shorter during the round,
     // so players must use "angle of incidence = angle of reflection" (secondary level)
     var reach = bright ? 1400 : st.reach(p);
-    ctx.beginPath(); ctx.moveTo(SRC_X + 20, b.sy); ctx.lineTo(M.x, M.y);
-    ctx.lineTo(M.x + b.rdx * reach, M.y + b.rdy * reach); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(SRC_X + 20, b.sy); ctx.lineTo(MX, MY);
+    ctx.lineTo(MX + b.rdx * reach, MY + b.rdy * reach); ctx.stroke();
     ctx.shadowBlur = 0;
     // normal line
     var nx = -Math.sin(p.angle), ny = Math.cos(p.angle);
     ctx.setLineDash([10, 10]); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(M.x - nx * 110, M.y - ny * 110); ctx.lineTo(M.x + nx * 110, M.y + ny * 110); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(MX - nx * 110, MY - ny * 110); ctx.lineTo(MX + nx * 110, MY + ny * 110); ctx.stroke();
     ctx.setLineDash([]);
     // mirror
     var mx = Math.cos(p.angle) * 75, my = Math.sin(p.angle) * 75;
     ctx.strokeStyle = '#cfe8ff'; ctx.lineWidth = 12;
-    ctx.beginPath(); ctx.moveTo(M.x - mx, M.y - my); ctx.lineTo(M.x + mx, M.y + my); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(M.x, M.y, 7, 0, Math.PI * 2); ctx.fill();
-    if (p.idx < 2) SJ.fitText(ctx, SJ.t(lang, 'lightPractice'), 400, 116, 740, 24, '#ffc94a', 'center', '600');
+    ctx.beginPath(); ctx.moveTo(MX - mx, MY - my); ctx.lineTo(MX + mx, MY + my); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(MX, MY, 7, 0, Math.PI * 2); ctx.fill();
+    // ◀ ▶ turn the mirror (a cue under the pivot)
+    SJ.text(ctx, '◀  ▶', MX, MY + 140, 26, 'rgba(207,232,255,0.5)', 'center', '800');
     p.pop.draw(ctx);
   };
   st.score = function (i) { return P[i].score; };

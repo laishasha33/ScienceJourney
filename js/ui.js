@@ -81,19 +81,38 @@ SJ.UI = (function () {
     } else if (key === 'subj_eng') {                             // the letters A and b
       ctx.moveTo(-44, 36); ctx.lineTo(-20, -36); ctx.lineTo(4, 36); ctx.moveTo(-34, 10); ctx.lineTo(-6, 10);
       ctx.moveTo(18, -36); ctx.lineTo(18, 36); ctx.moveTo(46, 18); ctx.arc(32, 18, 14, 0, Math.PI * 2); ctx.stroke();
-    } else if (key === 'mLift') {                                // lift doors + up / down arrows
-      roundRect(ctx, -30, -40, 60, 80, 6); ctx.moveTo(0, -40); ctx.lineTo(0, 40); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(44, -8); ctx.lineTo(52, -22); ctx.lineTo(60, -8); ctx.closePath();
-      ctx.moveTo(44, 8); ctx.lineTo(52, 22); ctx.lineTo(60, 8); ctx.closePath(); ctx.fill();
-    } else if (key === 'mGrid') {                                // axes + crosshair
-      ctx.moveTo(-46, 0); ctx.lineTo(46, 0); ctx.moveTo(0, -46); ctx.lineTo(0, 46);
-      ctx.moveTo(38, -18); ctx.arc(24, -18, 14, 0, Math.PI * 2);
-      ctx.moveTo(24, -38); ctx.lineTo(24, -28); ctx.moveTo(24, -8); ctx.lineTo(24, 2);
-      ctx.moveTo(4, -18); ctx.lineTo(14, -18); ctx.moveTo(34, -18); ctx.lineTo(44, -18); ctx.stroke();
-    } else if (key === 'mLadder') {                              // wall, ground and a ladder with rungs
-      ctx.moveTo(30, -44); ctx.lineTo(30, 40); ctx.lineTo(-44, 40);
-      ctx.moveTo(-36, 40); ctx.lineTo(26, -36); ctx.moveTo(-24, 40); ctx.lineTo(30, -24);
-      for (var q = 0; q < 4; q++) { var u = 0.18 + q * 0.22; ctx.moveTo(-36 + 62 * u, 40 - 76 * u); ctx.lineTo(-24 + 54 * u, 40 - 64 * u); }
+    } else if (key === 'mKart') {                                // a go-kart from the side: body, driver, 2 wheels
+      ctx.moveTo(-44, 14); ctx.lineTo(-38, -2); ctx.lineTo(-8, -2); ctx.lineTo(4, -14); ctx.lineTo(20, -14); ctx.lineTo(30, -2);
+      ctx.lineTo(44, 2); ctx.lineTo(46, 14); ctx.closePath();
+      ctx.moveTo(6, -24); ctx.arc(0, -24, 6, 0, Math.PI * 2);
+      ctx.moveTo(-14, 22); ctx.arc(-24, 22, 10, 0, Math.PI * 2); ctx.moveTo(40, 22); ctx.arc(30, 22, 10, 0, Math.PI * 2);
+      ctx.moveTo(-48, -14); ctx.lineTo(-60, -14); ctx.moveTo(-50, -4); ctx.lineTo(-64, -4); ctx.stroke();
+    } else if (key === 'mGun') {                                 // a zombie face: X eyes and a stitched mouth
+      ctx.arc(0, 0, 40, 0, Math.PI * 2);
+      ctx.moveTo(-22, -16); ctx.lineTo(-10, -4); ctx.moveTo(-10, -16); ctx.lineTo(-22, -4);
+      ctx.moveTo(10, -16); ctx.lineTo(22, -4); ctx.moveTo(22, -16); ctx.lineTo(10, -4);
+      ctx.moveTo(-20, 18); ctx.lineTo(20, 18);
+      for (var zx = -14; zx <= 14; zx += 7) { ctx.moveTo(zx, 12); ctx.lineTo(zx, 24); }
+      ctx.stroke();
+    } else if (key === 'mDash') {                                // a road with a car and an "x"
+      ctx.moveTo(-42, -46); ctx.lineTo(-42, 46); ctx.moveTo(42, -46); ctx.lineTo(42, 46); ctx.stroke();
+      ctx.beginPath(); ctx.setLineDash([8, 8]); ctx.moveTo(0, -46); ctx.lineTo(0, 46); ctx.stroke(); ctx.setLineDash([]);
+      roundRect(ctx, -32, 4, 26, 40, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(10, -36); ctx.lineTo(34, -8); ctx.moveTo(34, -36); ctx.lineTo(10, -8); ctx.stroke();
+    } else if (key === 'mHiLo') {                                // two cards with ▲ / ▼
+      roundRect(ctx, -48, -34, 40, 60, 7); ctx.stroke(); roundRect(ctx, 8, -34, 40, 60, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-36, 0); ctx.lineTo(-28, -14); ctx.lineTo(-20, 0); ctx.closePath();
+      ctx.moveTo(20, -10); ctx.lineTo(28, 4); ctx.lineTo(36, -10); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-28, 40); ctx.lineTo(28, 40); ctx.stroke();
+    } else if (key === 'm24') {                                  // two playing cards with "24"
+      ctx.save(); ctx.rotate(-0.22); roundRect(ctx, -44, -40, 52, 74, 8); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); roundRect(ctx, -12, -36, 56, 78, 8); ctx.stroke();
+      ctx.font = '800 30px ' + (SJ.FONT || 'sans-serif'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('24', 16, 4);
+    } else if (key === 'eWhack') {                               // a mallet over a hole
+      ctx.save(); ctx.translate(26, -34); ctx.rotate(0.6); roundRect(ctx, -24, -13, 48, 26, 6); ctx.stroke(); ctx.restore();   // the head
+      ctx.beginPath(); ctx.ellipse(-4, 32, 42, 12, 0, 0, Math.PI * 2);
+      ctx.moveTo(-8, 18); ctx.lineTo(20, -26);                                              // the handle
+      ctx.moveTo(-44, -6); ctx.lineTo(-32, -1); ctx.moveTo(-48, 10); ctx.lineTo(-35, 10); ctx.moveTo(-40, -20); ctx.lineTo(-29, -11);
       ctx.stroke();
     } else if (key === 'eVerb') {                                // speech bubble with a blank
       roundRect(ctx, -44, -36, 88, 56, 12); ctx.moveTo(-20, 20); ctx.lineTo(-28, 40); ctx.lineTo(-4, 20);
@@ -145,7 +164,7 @@ SJ.FX = (function () {
       ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
       ctx.fillStyle = p.c; ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
     });
-    if (flashT > 0) { ctx.globalAlpha = flashT / 0.22 * 0.35; ctx.fillStyle = flashC; ctx.fillRect(0, 0, SJ.VW || 800, SJ.VH || 900); }
+    if (flashT > 0) { ctx.globalAlpha = flashT / 0.22 * 0.35; ctx.fillStyle = flashC; ctx.fillRect(0, 0, SJ.curVW || SJ.VW || 800, SJ.VH || 900); }
     ctx.globalAlpha = 1;
   }
   function offset() {

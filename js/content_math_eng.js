@@ -1,4 +1,4 @@
-// Question banks for the MATHS and ENGLISH games (Hong Kong EDB junior secondary curriculum, S1–S3).
+// Question banks for the ENGLISH games (the maths games 正負數 / 直角坐標 / 畢氏定理 were removed on 9 Dec — copy in backup/game_20261209d/) (Hong Kong EDB junior secondary curriculum, S1–S3).
 // To be checked by the maths / English teachers: open 題目表_數學英文.html (made from THIS file by
 // tools/make_question_sheet.js, so the sheet and the game always match).
 // lv = level 1 / 2 / 3 (the game gets harder during the 45 s round). Maths answers are worked out by the program.
@@ -6,146 +6,10 @@ var SJ = (typeof SJ !== 'undefined') ? SJ : {};
 (function (SJ) {
   var MINUS = '−';                                      // a real minus sign "−" (the hyphen "-" looks too short)
   SJ.MINUS = MINUS;
-  // grade shown on each card, 課題（年級）. Teachers confirm these on the sheet.
-  SJ.MATH_ENG_GRADE = { mLift: 1, mGrid: 1, mLadder: 2, eVerb: 1, eSnake: 1, eError: 3 };
+  // level of each game, shown only on the teachers' sheet (names on screen have no grade since 8 Dec)
+  SJ.MATH_ENG_GRADE = { eVerb: 1, eSnake: 1, eError: 3 };
 
-  // A number for the screen: negative numbers in brackets, e.g. (−5); plus = true shows (+3).
-  SJ.fmtNum = function (n, plus) {
-    if (n < 0) return '(' + MINUS + Math.abs(n) + ')';
-    return plus ? '(+' + n + ')' : String(n);
-  };
-  var OPS = { '+': '+', '-': MINUS, '*': '×', '/': '÷' };
-  // tokens = [n, op, n, op, n ...] with op '+', '-', '*', '/'. × and ÷ first, then + and −, left to right.
-  SJ.evalOps = function (tok) {
-    var t = tok.slice();
-    for (var i = 1; i < t.length; i += 2) {
-      if (t[i] === '*' || t[i] === '/') {
-        var v = t[i] === '*' ? t[i - 1] * t[i + 1] : t[i - 1] / t[i + 1];
-        t.splice(i - 1, 3, v); i -= 2;
-      }
-    }
-    var out = t[0];
-    for (var k = 1; k < t.length; k += 2) out = t[k] === '+' ? out + t[k + 1] : out - t[k + 1];
-    return out;
-  };
-  SJ.fmtOps = function (tok, plus) {
-    return tok.map(function (x, i) { return i % 2 ? OPS[x] : SJ.fmtNum(x, plus); }).join(' ');
-  };
-  function pickSome(list, n, seed) {                        // a fixed, well-mixed choice of n items
-    var r = SJ.rng(seed), a = list.slice();
-    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
-    return a.slice(0, n);
-  }
-  var nz = function (lo, hi) { var o = []; for (var v = lo; v <= hi; v++) if (v) o.push(v); return o; };
-
-  // ───────── 正負數（中一）mLift: directed numbers. Answer = the floor (−10 … 10, 0 = ground floor) ─────────
-  SJ.LIFT_Q = (function () {
-    var L1 = [], L2 = [], L3 = [], N9 = nz(-9, 9);
-    N9.forEach(function (a) { N9.forEach(function (b) {
-      ['+', '-'].forEach(function (op) {
-        var tok = [a, op, b], v = SJ.evalOps(tok);
-        if ((a < 0 || b < 0) && Math.abs(v) <= 10 && v !== 0) L1.push(tok);
-      });
-      if (Math.abs(a) >= 2 && Math.abs(b) >= 2 && (a < 0 || b < 0)) {
-        if (Math.abs(a * b) <= 10) L2.push([a, '*', b]);
-        if (Math.abs(a * b) <= 40 && Math.abs(a) <= 10) L2.push([a * b, '/', b]);
-      }
-    }); });
-    L2 = L2.filter(function (t) { return Math.abs(t[0]) <= 40 && Math.abs(SJ.evalOps(t)) <= 10 && SJ.evalOps(t) !== 0; });
-    // two steps: one × or ÷ and one + or −
-    var S = nz(-6, 6);
-    S.forEach(function (a) { S.forEach(function (b) { S.forEach(function (c) {
-      [['*', '+'], ['*', '-'], ['+', '*'], ['-', '*']].forEach(function (o) {
-        var tok = [a, o[0], b, o[1], c], v = SJ.evalOps(tok);
-        if ((a < 0 || b < 0 || c < 0) && Math.abs(v) <= 10 && v !== 0 && Math.abs(a) + Math.abs(b) + Math.abs(c) >= 6) L3.push(tok);
-      });
-    }); }); });
-    // ÷ in two steps: (a·b) ÷ b ± c
-    S.forEach(function (q) { S.forEach(function (b) { S.forEach(function (c) {
-      if (Math.abs(b) < 2) return;
-      ['+', '-'].forEach(function (op) {
-        var tok = [q * b, '/', b, op, c], v = SJ.evalOps(tok);
-        if ((q * b < 0 || b < 0 || c < 0) && Math.abs(v) <= 10 && v !== 0) L3.push(tok);
-      });
-    }); }); });
-    var out = [];
-    pickSome(L1, 24, 101).forEach(function (t) { out.push({ lv: 1, tok: t, text: SJ.fmtOps(t, true), a: SJ.evalOps(t) }); });
-    var mul = L2.filter(function (t) { return t[1] === '*'; }), div = L2.filter(function (t) { return t[1] === '/'; });
-    pickSome(mul, 12, 202).concat(pickSome(div, 12, 203)).forEach(function (t) { out.push({ lv: 2, tok: t, text: SJ.fmtOps(t), a: SJ.evalOps(t) }); });
-    pickSome(L3, 24, 303).forEach(function (t) { out.push({ lv: 3, tok: t, text: SJ.fmtOps(t), a: SJ.evalOps(t) }); });
-    return out;
-  })();
-
-  // ───────── 直角坐標（中一）mGrid: read / reflect / translate points on a −5 … 5 grid ─────────
-  // kind: 'pt' = shoot (x, y) · 'rx' = reflect in the x-axis · 'ry' = reflect in the y-axis · 'mv' = translate
-  // from = the starting point (for rx / ry / mv) · a = the answer point · dir/k = translation direction and units
-  SJ.GRID_Q = (function () {
-    var pts = [], out = [];
-    nz(-5, 5).forEach(function (x) { nz(-5, 5).forEach(function (y) { if (Math.abs(x) !== Math.abs(y)) pts.push([x, y]); }); });
-    pickSome(pts, 24, 404).forEach(function (p) { out.push({ lv: 1, kind: 'pt', a: p }); });
-    var tr = [];
-    pts.forEach(function (p) {
-      tr.push({ kind: 'rx', from: p, a: [p[0], -p[1]] });
-      tr.push({ kind: 'ry', from: p, a: [-p[0], p[1]] });
-      [['R', 1, 0], ['L', -1, 0], ['U', 0, 1], ['D', 0, -1]].forEach(function (d) {
-        for (var k = 2; k <= 4; k++) {
-          var a = [p[0] + d[1] * k, p[1] + d[2] * k];
-          if (Math.abs(a[0]) <= 5 && Math.abs(a[1]) <= 5 && a[0] && a[1] && Math.abs(a[0]) !== Math.abs(a[1]))
-            tr.push({ kind: 'mv', from: p, a: a, dir: d[0], k: k });
-        }
-      });
-    });
-    var refl = pickSome(tr.filter(function (q) { return q.kind !== 'mv'; }), 24, 505);
-    var mv = pickSome(tr.filter(function (q) { return q.kind === 'mv'; }), 24, 506);
-    refl.slice(0, 12).concat(mv.slice(0, 12)).forEach(function (q) { q.lv = 2; out.push(q); });       // no item in both levels
-    refl.slice(12).concat(mv.slice(12)).forEach(function (q) { q.lv = 3; out.push(q); });
-    return out;
-  })();
-  // The order text, e.g. 「擊落 (3, −2)」 or 「(2, 4) 對 x 軸反射」.
-  SJ.pt = function (p) { return '(' + p.map(function (v) { return v < 0 ? MINUS + (-v) : v; }).join(', ') + ')'; };
-  SJ.gridText = function (q, lang) {
-    var DIR = { zht: { R: '向右', L: '向左', U: '向上', D: '向下' }, zhs: { R: '向右', L: '向左', U: '向上', D: '向下' },
-                en: { R: 'right', L: 'left', U: 'up', D: 'down' } }[lang] || {};
-    if (q.kind === 'pt') return SJ.pt(q.a);
-    if (lang === 'en') {
-      if (q.kind === 'rx') return SJ.pt(q.from) + ' reflected in the x-axis';
-      if (q.kind === 'ry') return SJ.pt(q.from) + ' reflected in the y-axis';
-      return SJ.pt(q.from) + ' moved ' + q.k + ' units ' + DIR[q.dir];
-    }
-    var zh = lang === 'zhs';
-    if (q.kind === 'rx') return SJ.pt(q.from) + (zh ? ' 对 x 轴反射' : ' 對 x 軸反射');
-    if (q.kind === 'ry') return SJ.pt(q.from) + (zh ? ' 对 y 轴反射' : ' 對 y 軸反射');
-    return SJ.pt(q.from) + ' ' + DIR[q.dir] + (zh ? '平移 ' : '平移 ') + q.k + (zh ? ' 个单位' : ' 個單位');
-  };
-  // Decoy aliens: the common mistakes for this order (x and y swapped, wrong sign, the starting point).
-  SJ.gridDecoys = function (q) {
-    var a = q.a, c = [[a[1], a[0]], [a[0], -a[1]], [-a[0], a[1]], [-a[0], -a[1]], [-a[1], -a[0]]];
-    if (q.from) c.unshift(q.from);
-    var out = [];
-    c.forEach(function (p) {
-      var dup = out.concat([a]).some(function (o) { return o[0] === p[0] && o[1] === p[1]; });
-      if (!dup && Math.abs(p[0]) <= 5 && Math.abs(p[1]) <= 5 && p[0] && p[1]) out.push(p);
-    });
-    return out.slice(0, 3);
-  };
-
-  // ───────── 畢氏定理（中二）mLadder: base² + height² = ladder² ─────────
-  // base = truck to wall, height = window, ladder = the ladder. find = which length the player chooses.
-  SJ.LADDER_Q = (function () {
-    var T1 = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [9, 12, 15], [8, 15, 17], [12, 16, 20]];
-    var T3 = [[7, 24, 25], [15, 20, 25], [10, 24, 26], [20, 21, 29], [12, 16, 20], [8, 15, 17], [9, 12, 15]];
-    var out = [];
-    T1.forEach(function (t) { out.push({ lv: 1, base: t[0], height: t[1], ladder: t[2], find: 'ladder' }); });
-    T1.forEach(function (t) {
-      out.push({ lv: 2, base: t[0], height: t[1], ladder: t[2], find: 'height' });
-      out.push({ lv: 2, base: t[0], height: t[1], ladder: t[2], find: 'base' });
-    });
-    T3.forEach(function (t) { ['ladder', 'height', 'base'].forEach(function (f) { out.push({ lv: 3, base: t[0], height: t[1], ladder: t[2], find: f }); }); });
-    out.forEach(function (q) { q.a = q[q.find]; });
-    return out;
-  })();
-
-  // ───────── 動詞時態（中一）eVerb: choose the verb form. a = the right one; the others are wrong here ─────────
+  // ───────── 動詞時態 eVerb: choose the verb form. a = the right one; the others are wrong here ─────────
   // Every sentence has a time word (yesterday, every day, now, since …) so that only ONE box is right.
   SJ.VERB_Q = [
     // level 1: simple present / simple past
@@ -188,7 +52,68 @@ var SJ = (typeof SJ !== 'undefined') ? SJ : {};
     { lv: 3, s: 'The thief ___ (catch) by the police last night.', o: ['caught', 'was caught', 'is caught', 'catched'], a: 'was caught' },
     { lv: 3, s: 'These photos ___ (take) in Japan last summer.', o: ['took', 'were taken', 'are taken', 'was taken'], a: 'were taken' },
     { lv: 3, s: 'Paper ___ (make) from wood.', o: ['makes', 'is made', 'is making', 'made'], a: 'is made' },
-    { lv: 3, s: 'The song ___ (sing) by a famous singer in 2010.', o: ['sang', 'was sung', 'is sung', 'was sang'], a: 'was sung' }
+    { lv: 3, s: 'The song ___ (sing) by a famous singer in 2010.', o: ['sang', 'was sung', 'is sung', 'was sang'], a: 'was sung' },
+    // ── more sentences (10 Dec: students saw the same ones too often) ──
+    { lv: 1, s: 'Last summer we ___ (swim) in the sea.', o: ['swim', 'swims', 'swam', 'swum'], a: 'swam' },
+    { lv: 1, s: 'My cat ___ (sleep) on the sofa every afternoon.', o: ['sleep', 'sleeps', 'sleeping', 'to sleep'], a: 'sleeps' },
+    { lv: 1, s: 'Peter ___ (lose) his keys yesterday.', o: ['lose', 'loses', 'lost', 'losing'], a: 'lost' },
+    { lv: 1, s: 'The shop ___ (open) at nine every morning.', o: ['open', 'opens', 'opening', 'to open'], a: 'opens' },
+    { lv: 1, s: 'I ___ (meet) my best friend last Saturday.', o: ['meet', 'meets', 'met', 'meeting'], a: 'met' },
+    { lv: 1, s: 'She ___ (brush) her teeth twice a day.', o: ['brush', 'brushes', 'brushing', 'to brush'], a: 'brushes' },
+    { lv: 1, s: 'We ___ (fly) to Japan last Christmas.', o: ['fly', 'flies', 'flew', 'flown'], a: 'flew' },
+    { lv: 1, s: 'Tom ___ (study) in the library every Monday.', o: ['study', 'studies', 'studying', 'to study'], a: 'studies' },
+    { lv: 1, s: 'The train ___ (leave) at 8 a.m. every day.', o: ['leave', 'leaves', 'leaving', 'to leave'], a: 'leaves' },
+    { lv: 1, s: 'Grandpa ___ (tell) us a story last night.', o: ['tell', 'tells', 'told', 'telling'], a: 'told' },
+    { lv: 1, s: 'My mum ___ (make) a cake yesterday.', o: ['make', 'makes', 'made', 'making'], a: 'made' },
+    { lv: 1, s: 'Amy ___ (wash) the dishes after dinner every day.', o: ['wash', 'washes', 'washing', 'to wash'], a: 'washes' },
+    { lv: 1, s: 'I ___ (find) a coin on the floor this morning.', o: ['find', 'finds', 'found', 'finding'], a: 'found' },
+    { lv: 1, s: 'The children ___ (run) home ten minutes ago.', o: ['run', 'runs', 'ran', 'running'], a: 'ran' },
+    { lv: 1, s: 'He ___ (forget) his homework last Tuesday.', o: ['forget', 'forgets', 'forgot', 'forgetting'], a: 'forgot' },
+    { lv: 1, s: 'Birds ___ (fly) south in winter.', o: ['fly', 'flies', 'flying', 'to fly'], a: 'fly' },
+    { lv: 1, s: 'My father ___ (drive) to work every day.', o: ['drive', 'drives', 'driving', 'to drive'], a: 'drives' },
+    { lv: 1, s: 'We ___ (sing) a song at the party last night.', o: ['sing', 'sings', 'sang', 'sung'], a: 'sang' },
+    { lv: 1, s: 'The baby ___ (cry) a lot last night.', o: ['cry', 'cries', 'cried', 'crying'], a: 'cried' },
+    { lv: 1, s: 'Susan ___ (go) jogging every evening.', o: ['go', 'goes', 'going', 'to go'], a: 'goes' },
+    { lv: 2, s: 'Shh! Dad ___ (talk) on the phone.', o: ['talks', 'is talking', 'talked', 'has talked'], a: 'is talking' },
+    { lv: 2, s: 'Look! Those boys ___ (climb) the tree.', o: ['climb', 'are climbing', 'climbed', 'have climbed'], a: 'are climbing' },
+    { lv: 2, s: 'I ___ (wait) for the bus now.', o: ['wait', 'am waiting', 'waited', 'have waited'], a: 'am waiting' },
+    { lv: 2, s: 'Look! The dog ___ (chase) a cat.', o: ['chases', 'is chasing', 'chased', 'has chased'], a: 'is chasing' },
+    { lv: 2, s: 'We ___ (have) lunch at the moment.', o: ['have', 'are having', 'had', 'have had'], a: 'are having' },
+    { lv: 2, s: 'Listen! The phone ___ (ring).', o: ['rings', 'is ringing', 'rang', 'has rung'], a: 'is ringing' },
+    { lv: 2, s: 'She ___ (work) here for five years.', o: ['works', 'work', 'has worked', 'is working'], a: 'has worked' },
+    { lv: 2, s: 'I ___ (know) Amy for ten years.', o: ['know', 'knows', 'have known', 'am knowing'], a: 'have known' },
+    { lv: 2, s: 'Ben ___ (be) ill since Monday.', o: ['is', 'was', 'has been', 'being'], a: 'has been' },
+    { lv: 2, s: 'We ___ (study) English since Primary 1.', o: ['study', 'studied', 'have studied', 'are studying'], a: 'have studied' },
+    { lv: 2, s: 'My parents ___ (be) married for 15 years.', o: ['are', 'have been', 'being', 'is'], a: 'have been' },
+    { lv: 2, s: 'He ___ (lose) his wallet. He cannot find it now.', o: ['loses', 'has lost', 'is losing', 'lose'], a: 'has lost' },
+    { lv: 2, s: 'The children ___ (play) in the garden right now.', o: ['play', 'are playing', 'played', 'have played'], a: 'are playing' },
+    { lv: 2, s: 'We ___ (be) to Japan three times.', o: ['are', 'were', 'have been', 'go'], a: 'have been' },
+    { lv: 2, s: 'I ___ (read) this book twice.', o: ['reads', 'have read', 'am reading', 'reading'], a: 'have read' },
+    { lv: 2, s: 'Look! Tina ___ (wear) a red hat.', o: ['wears', 'is wearing', 'wore', 'has worn'], a: 'is wearing' },
+    { lv: 2, s: 'My uncle ___ (have) his car for ten years.', o: ['has', 'have', 'has had', 'is having'], a: 'has had' },
+    { lv: 2, s: 'Please be quiet. The baby ___ (try) to sleep.', o: ['tries', 'is trying', 'tried', 'has tried'], a: 'is trying' },
+    { lv: 2, s: 'Since 2022, the shop ___ (sell) bubble tea.', o: ['sells', 'sold', 'has sold', 'is selling'], a: 'has sold' },
+    { lv: 2, s: 'Look! It ___ (snow) outside.', o: ['snows', 'is snowing', 'snowed', 'snow'], a: 'is snowing' },
+    { lv: 3, s: 'This song ___ (write) by a teenager in 2019.', o: ['wrote', 'was written', 'is written', 'has written'], a: 'was written' },
+    { lv: 3, s: 'Chinese ___ (speak) by over a billion people.', o: ['speaks', 'is spoken', 'spoke', 'was spoke'], a: 'is spoken' },
+    { lv: 3, s: 'The bags ___ (check) at the airport every day.', o: ['check', 'are checked', 'checked', 'is checked'], a: 'are checked' },
+    { lv: 3, s: 'The museum ___ (visit) by many tourists every year.', o: ['visits', 'is visited', 'visited', 'is visiting'], a: 'is visited' },
+    { lv: 3, s: 'The homework ___ (give) to us yesterday.', o: ['gave', 'was given', 'is given', 'has given'], a: 'was given' },
+    { lv: 3, s: 'These cars ___ (make) in Japan.', o: ['make', 'are made', 'made', 'is made'], a: 'are made' },
+    { lv: 3, s: 'The windows ___ (wash) every Friday.', o: ['wash', 'are washed', 'washed', 'is washed'], a: 'are washed' },
+    { lv: 3, s: 'The thief ___ (see) by a girl last night.', o: ['saw', 'was seen', 'is seen', 'seen'], a: 'was seen' },
+    { lv: 3, s: 'Mooncakes ___ (eat) at the Mid-Autumn Festival.', o: ['eat', 'are eaten', 'ate', 'is eaten'], a: 'are eaten' },
+    { lv: 3, s: 'The letter ___ (deliver) this morning.', o: ['delivered', 'was delivered', 'is delivered', 'delivers'], a: 'was delivered' },
+    { lv: 3, s: 'My bike ___ (steal) last week.', o: ['stole', 'was stolen', 'is stolen', 'was stole'], a: 'was stolen' },
+    { lv: 3, s: 'Football ___ (play) all over the world.', o: ['plays', 'is played', 'played', 'is playing'], a: 'is played' },
+    { lv: 3, s: 'The prize ___ (win) by our class last year.', o: ['won', 'was won', 'is won', 'wins'], a: 'was won' },
+    { lv: 3, s: 'The streets ___ (clean) every night.', o: ['clean', 'are cleaned', 'cleaned', 'is cleaned'], a: 'are cleaned' },
+    { lv: 3, s: 'The baby ___ (name) Lucy by her parents.', o: ['named', 'was named', 'is naming', 'names'], a: 'was named' },
+    { lv: 3, s: 'Many emails ___ (send) every second.', o: ['send', 'are sent', 'sent', 'is sent'], a: 'are sent' },
+    { lv: 3, s: 'The tests ___ (mark) by Miss Wong yesterday.', o: ['marked', 'were marked', 'are marked', 'was marked'], a: 'were marked' },
+    { lv: 3, s: 'Fish balls ___ (sell) at many street stalls.', o: ['selling', 'are sold', 'sold', 'is sold'], a: 'are sold' },
+    { lv: 3, s: 'The phone ___ (invent) more than 100 years ago.', o: ['invented', 'was invented', 'is invented', 'invents'], a: 'was invented' },
+    { lv: 3, s: 'The tunnel ___ (finish) last year.', o: ['finish', 'was finished', 'is finished', 'finishes'], a: 'was finished' }
   ];
 
   // ───────── 英文串字（中一）eSnake: spell the word. e = emoji; zht / zhs = meaning; en = a short clue ─────────
@@ -286,6 +211,104 @@ var SJ = (typeof SJ !== 'undefined') ? SJ : {};
     { lv: 3, s: 'If it rain tomorrow, we will stay at home.', w: 'rain', f: 'rains', o: ['rained', 'raining'] },
     { lv: 3, s: 'The room is cleaning every day.', w: 'cleaning', f: 'cleaned', o: ['clean', 'cleans'] },
     { lv: 3, s: 'I look forward to see you soon.', w: 'see', f: 'seeing', o: ['saw', 'seen'] },
-    { lv: 3, s: 'Mobile phones are using by many students.', w: 'using', f: 'used', o: ['use', 'uses'] }
+    { lv: 3, s: 'Mobile phones are using by many students.', w: 'using', f: 'used', o: ['use', 'uses'] },
+    // ── more sentences (10 Dec) ──
+    { lv: 1, s: 'My brother play basketball every Sunday.', w: 'play', f: 'plays', o: ['playing', 'to play'] },
+    { lv: 1, s: 'There are a cat under the chair.', w: 'are', f: 'is', o: ['am', 'be'] },
+    { lv: 1, s: 'I has a new pencil case.', w: 'has', f: 'have', o: ['having', 'is'] },
+    { lv: 1, s: 'She can sings very well.', w: 'sings', f: 'sing', o: ['singing', 'sang'] },
+    { lv: 1, s: 'We is in Class 1A.', w: 'is', f: 'are', o: ['am', 'be'] },
+    { lv: 1, s: 'He have two sisters.', w: 'have', f: 'has', o: ['having', 'haves'] },
+    { lv: 1, s: 'I saw three mouses in the kitchen.', w: 'mouses', f: 'mice', o: ['mouse', 'mices'] },
+    { lv: 1, s: 'She is an good student.', w: 'an', f: 'a', o: ['many', 'these'] },
+    { lv: 1, s: 'Do she live in Sha Tin?', w: 'Do', f: 'Does', o: ['Is', 'Are'] },
+    { lv: 1, s: 'My friends likes pizza.', w: 'likes', f: 'like', o: ['liking', 'to like'] },
+    { lv: 1, s: 'There is two pens in my bag.', w: 'is', f: 'are', o: ['am', 'be'] },
+    { lv: 1, s: 'He don\'t eat meat.', w: 'don\'t', f: 'doesn\'t', o: ['isn\'t', 'aren\'t'] },
+    { lv: 1, s: 'I have three knifes in my kitchen.', w: 'knifes', f: 'knives', o: ['knife', 'knivs'] },
+    { lv: 1, s: 'My dad is a teacher and he teach English.', w: 'teach', f: 'teaches', o: ['teaching', 'to teach'] },
+    { lv: 1, s: 'It is a umbrella.', w: 'a', f: 'an', o: ['much', 'these'] },
+    { lv: 1, s: 'Tom and Sam is brothers.', w: 'is', f: 'are', o: ['am', 'be'] },
+    { lv: 1, s: 'She have a cat and a dog.', w: 'have', f: 'has', o: ['having', 'to have'] },
+    { lv: 1, s: 'We can plays chess after school.', w: 'plays', f: 'play', o: ['playing', 'played'] },
+    { lv: 1, s: 'There are many sheeps on the farm.', w: 'sheeps', f: 'sheep', o: ['sheepes', 'ship'] },
+    { lv: 1, s: 'Does your mother works in a bank?', w: 'works', f: 'work', o: ['working', 'worked'] },
+    { lv: 2, s: 'I go to Ocean Park last Sunday.', w: 'go', f: 'went', o: ['gone', 'going'] },
+    { lv: 2, s: 'She was born in 5 May 2011.', w: 'in', f: 'on', o: ['at', 'of'] },
+    { lv: 2, s: 'My birthday is on July.', w: 'on', f: 'in', o: ['at', 'of'] },
+    { lv: 2, s: 'Ken is taller then Ben.', w: 'then', f: 'than', o: ['that', 'them'] },
+    { lv: 2, s: 'This box is heavyer than that one.', w: 'heavyer', f: 'heavier', o: ['heaviest', 'heavy'] },
+    { lv: 2, s: 'I didn\'t went to school yesterday.', w: 'went', f: 'go', o: ['going', 'gone'] },
+    { lv: 2, s: 'Did you saw the rainbow?', w: 'saw', f: 'see', o: ['seen', 'seeing'] },
+    { lv: 2, s: 'Mount Everest is the higher mountain in the world.', w: 'higher', f: 'highest', o: ['high', 'more high'] },
+    { lv: 2, s: 'The shop is closed in Sundays.', w: 'in', f: 'on', o: ['at', 'of'] },
+    { lv: 2, s: 'He has already eat his lunch.', w: 'eat', f: 'eaten', o: ['ate', 'eating'] },
+    { lv: 2, s: 'The concert starts in 8 p.m.', w: 'in', f: 'at', o: ['on', 'of'] },
+    { lv: 2, s: 'Our school is bigger that yours.', w: 'that', f: 'than', o: ['then', 'them'] },
+    { lv: 2, s: 'Peter runned to the bus stop.', w: 'runned', f: 'ran', o: ['run', 'running'] },
+    { lv: 2, s: 'Yesterday I writed a letter to my pen pal.', w: 'writed', f: 'wrote', o: ['write', 'written'] },
+    { lv: 2, s: 'We go swimming on summer.', w: 'on', f: 'in', o: ['at', 'of'] },
+    { lv: 2, s: 'They catched three fish yesterday.', w: 'catched', f: 'caught', o: ['catch', 'catching'] },
+    { lv: 2, s: 'I was born at 2012.', w: 'at', f: 'in', o: ['on', 'of'] },
+    { lv: 2, s: 'Today is hoter than yesterday.', w: 'hoter', f: 'hotter', o: ['hottest', 'hot'] },
+    { lv: 2, s: 'She has study here for two years.', w: 'study', f: 'studied', o: ['studying', 'studies'] },
+    { lv: 2, s: 'I have knew Tom since Primary 3.', w: 'knew', f: 'known', o: ['know', 'knowing'] },
+    { lv: 3, s: 'The window was broke by the ball.', w: 'broke', f: 'broken', o: ['breaking', 'breaks'] },
+    { lv: 3, s: 'The boy who\'s bag was stolen is crying.', w: 'who\'s', f: 'whose', o: ['who', 'which'] },
+    { lv: 3, s: 'This is the shop who sells cheap toys.', w: 'who', f: 'which', o: ['whose', 'where'] },
+    { lv: 3, s: 'I am afraid at dogs.', w: 'at', f: 'of', o: ['on', 'with'] },
+    { lv: 3, s: 'She is proud with her son.', w: 'with', f: 'of', o: ['at', 'on'] },
+    { lv: 3, s: 'We are looking forward to visit you.', w: 'visit', f: 'visiting', o: ['visited', 'visits'] },
+    { lv: 3, s: 'Mr Wong, that is our teacher, is kind.', w: 'that', f: 'who', o: ['which', 'whose'] },
+    { lv: 3, s: 'The parcel was deliver yesterday.', w: 'deliver', f: 'delivered', o: ['delivering', 'delivers'] },
+    { lv: 3, s: 'He avoided talk to his teacher.', w: 'talk', f: 'talking', o: ['talked', 'talks'] },
+    { lv: 3, s: 'He is famous of his songs.', w: 'of', f: 'for', o: ['at', 'on'] },
+    { lv: 3, s: 'The children was taken to the zoo.', w: 'was', f: 'were', o: ['is', 'be'] },
+    { lv: 3, s: 'Our homework was mark by the teacher.', w: 'mark', f: 'marked', o: ['marking', 'marks'] },
+    { lv: 3, s: 'Do you mind open the window?', w: 'open', f: 'opening', o: ['opened', 'opens'] },
+    { lv: 3, s: 'The place which I was born is Kowloon.', w: 'which', f: 'where', o: ['who', 'whose'] },
+    { lv: 3, s: 'The cakes is made by my mum.', w: 'is', f: 'are', o: ['am', 'be'] },
+    { lv: 3, s: 'My brother is good at play football.', w: 'play', f: 'playing', o: ['played', 'plays'] },
+    { lv: 3, s: 'A new hospital will be build next year.', w: 'build', f: 'built', o: ['building', 'builds'] },
+    { lv: 3, s: 'The teacher who name is Ms Lee is kind.', w: 'who', f: 'whose', o: ['which', 'whom'] },
+    { lv: 3, s: 'Smoking is not allow in the MTR.', w: 'allow', f: 'allowed', o: ['allowing', 'allows'] },
+    { lv: 3, s: 'The man whom helped me is a nurse.', w: 'whom', f: 'who', o: ['whose', 'which'] },
+    { lv: 3, s: 'Thank you for help me.', w: 'help', f: 'helping', o: ['helped', 'helps'] }
   ];
+
+  // ───────── 詞彙打地鼠 eWhack (9 Dec, replaces the snake): topic vocabulary ─────────
+  // One topic at a time (picture + English word in the middle); moles hold words — whack the ones in the topic.
+  // Every word belongs to ONE topic only (no word fits two lists: e.g. no "sneakers" — clothes or sports?).
+  // Wrong moles come from the other topics. lv = when the topic can appear (1 easy … 3 harder words).
+  SJ.WHACK_TOPICS = [
+    { id: 'weather', lv: 1, e: '⛅', en: 'WEATHER', zht: '天氣', zhs: '天气',
+      words: ['sunny', 'rainy', 'windy', 'cloudy', 'foggy', 'typhoon', 'thunder', 'snowy', 'humid', 'rainbow', 'stormy', 'breezy', 'drizzle', 'hail'] },
+    { id: 'fruit', lv: 1, e: '🍎', en: 'FRUIT', zht: '水果', zhs: '水果',
+      words: ['mango', 'banana', 'grapes', 'lychee', 'durian', 'papaya', 'peach', 'pineapple', 'watermelon', 'strawberry', 'cherry', 'lemon', 'pear', 'coconut'] },
+    { id: 'clothes', lv: 1, e: '👕', en: 'CLOTHES', zht: '衣服', zhs: '衣服',
+      words: ['jacket', 'scarf', 'sweater', 'jeans', 'socks', 'gloves', 'skirt', 'shorts', 'hoodie', 'trousers', 'blouse', 'tie', 'coat', 'cap'] },
+    { id: 'sports', lv: 1, e: '⚽', en: 'SPORTS', zht: '運動', zhs: '运动',
+      words: ['football', 'basketball', 'badminton', 'volleyball', 'swimming', 'hockey', 'tennis', 'cycling', 'karate', 'rugby', 'baseball', 'golf', 'skiing', 'table tennis'] },
+    { id: 'transport', lv: 1, e: '🚌', en: 'TRANSPORT', zht: '交通工具', zhs: '交通工具',
+      words: ['bus', 'tram', 'ferry', 'taxi', 'minibus', 'train', 'helicopter', 'motorbike', 'scooter', 'MTR', 'airplane', 'lorry', 'cable car', 'boat'] },
+    { id: 'kitchen', lv: 2, e: '🍳', en: 'KITCHEN', zht: '廚房', zhs: '厨房',
+      words: ['kettle', 'oven', 'fridge', 'microwave', 'toaster', 'ladle', 'frying pan', 'spatula', 'rice cooker', 'blender', 'wok', 'steamer', 'teapot', 'chopsticks'] },
+    { id: 'bedroom', lv: 2, e: '🛏️', en: 'BEDROOM', zht: '睡房', zhs: '卧室',
+      words: ['pillow', 'blanket', 'mattress', 'wardrobe', 'alarm clock', 'bunk bed', 'duvet', 'bed sheet', 'bed', 'bedside lamp', 'teddy bear'] },
+    { id: 'school', lv: 2, e: '🏫', en: 'SCHOOL', zht: '學校', zhs: '学校',
+      words: ['textbook', 'ruler', 'eraser', 'homework', 'classroom', 'timetable', 'pencil case', 'whiteboard', 'exam', 'blackboard', 'school bag', 'stapler', 'report card'] },
+    { id: 'feelings', lv: 2, e: '😊', en: 'FEELINGS', zht: '感受', zhs: '感受',
+      words: ['happy', 'angry', 'nervous', 'excited', 'bored', 'proud', 'scared', 'lonely', 'surprised', 'worried', 'jealous', 'shy', 'tired', 'upset'] },
+    { id: 'jobs', lv: 2, e: '👷', en: 'JOBS', zht: '職業', zhs: '职业',
+      words: ['pilot', 'farmer', 'lawyer', 'engineer', 'plumber', 'architect', 'journalist', 'postman', 'firefighter', 'cashier', 'barber', 'waiter', 'scientist', 'accountant'] },
+    { id: 'body', lv: 3, e: '💪', en: 'BODY', zht: '身體部位', zhs: '身体部位',
+      words: ['elbow', 'knee', 'ankle', 'shoulder', 'wrist', 'forehead', 'eyebrow', 'thumb', 'chin', 'stomach', 'neck', 'toe', 'hip', 'cheek'] },
+    { id: 'hospital', lv: 3, e: '🏥', en: 'HOSPITAL', zht: '醫院', zhs: '医院',
+      words: ['ward', 'injection', 'X-ray', 'bandage', 'stethoscope', 'wheelchair', 'clinic', 'operation', 'thermometer', 'medicine', 'crutches', 'plaster', 'prescription'] },
+    { id: 'nature', lv: 3, e: '🏞️', en: 'NATURE', zht: '大自然', zhs: '大自然',
+      words: ['hill', 'valley', 'waterfall', 'forest', 'stream', 'cliff', 'island', 'cave', 'desert', 'volcano', 'river', 'lake', 'mountain', 'beach'] },
+    { id: 'music', lv: 3, e: '🎵', en: 'MUSIC', zht: '音樂', zhs: '音乐',
+      words: ['guitar', 'violin', 'piano', 'drums', 'flute', 'trumpet', 'choir', 'concert', 'melody', 'rhythm', 'saxophone', 'band', 'lyrics', 'harmonica'] }
+  ];
+  SJ.MATH_ENG_GRADE.eWhack = 1;
 })(SJ);
