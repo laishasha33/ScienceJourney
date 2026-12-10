@@ -5,11 +5,13 @@
 // words that belong to the topic, let the others go. The topic changes every 15 s (3 topics in a 45 s round).
 // Right: 10 + quick bonus (up to +5) + combo / FEVER. Wrong: −5 (never below 0; user, 10 Dec: pressing at random
 // scored too much), a 0.6 s daze, and the mole shows the picture of the topic its word belongs to (e.g. pillow → 🛏️).
-// Whacking an empty hole costs nothing.
+// Whacking an empty hole: no points lost, but the hammer is stuck for 0.5 s (10 Dec: fast mashing reached A).
 // Levels (by time): more moles at once, they stay up for less time, harder topics.
 // WIDE: the play area is as wide as the screen allows (SJ.stageVW, 800–1600, set by main.js).
 (function (SJ) {
-  var CHANGE_T = 1.2, DAZE = 0.6;
+  // EMPTY_T (10 Dec, prize test): pressing all 4 directions very fast hit every mole the moment it came up and
+  // reached A in about 1 round in 30; a whack on an empty hole now leaves the hammer stuck for 0.5 s (💫, no points lost)
+  var CHANGE_T = 1.2, DAZE = 0.6, EMPTY_T = 0.5;
   var UP_T = [2.5, 2.1, 1.7], SPAWN = [0.85, 0.7, 0.55], MAXUP = [2, 2, 3], RIGHT_SHARE = 0.55;
   var lastTopics = [];                                           // the round before: its topics come last
 
@@ -63,7 +65,7 @@
     function whack(p, hole) {
       p.hammer = { hole: hole, t: 0.18 };
       var m = p.moles[hole];
-      if (!m || m.hit || m.t > m.life) { SJ.sfx('move'); return; }                 // an empty hole: nothing happens
+      if (!m || m.hit || m.t > m.life) { SJ.sfx('move'); p.daze = EMPTY_T; return; }  // an empty hole: the hammer is stuck for 0.5 s
       var x = HOLES[hole][0], y = HOLES[hole][1] - 140;
       if (m.right) {
         var quick = Math.max(0, Math.round(5 * (1 - m.t / (m.life * 0.6))));

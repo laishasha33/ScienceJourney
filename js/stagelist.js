@@ -32,7 +32,7 @@ SJ.ALL_STAGES = [
   // 大過定細過 (9 Dec): compare two cards (< = >) with fractions, decimals, %, indices, roots. Rounds 45 s (10 Dec:
   // fast games get boring when long — also 酸鹼中和 and 詞彙打地鼠 went from 60 s to 45 s)
   { key: 'mHiLo', subject: 'math', how: 'howHiLo', keys: 'keysHiLo', steps: 'stepsHiLo', make: SJ.makeHiLo,
-    color: '#ff9f43', time: 50, rank: [110, 340, 650], approved: true },
+    color: '#ff9f43', time: 50, rank: [110, 380, 650], approved: true },   // A 380 (10 Dec, prize test)
   // 方程衝刺 (10 Dec): a lane racer — solve the equation, steer into the right answer; faster with every right one
   { key: 'mDash', subject: 'math', how: 'howDash', keys: 'keysDash', steps: 'stepsDash', make: SJ.makeDash,
     color: '#5ee7a0', time: 50, rank: [70, 200, 400], approved: true },
@@ -42,10 +42,12 @@ SJ.ALL_STAGES = [
   // 數字接接樂 (10 Dec night): catch only the numbers that fit the rule (單數 / 雙數, multiples, answers)
   { key: 'mCatch', subject: 'math', how: 'howCatch', keys: 'keysCatch', steps: 'stepsCatch', make: SJ.makeCatch,
     color: '#ff9fd6', time: 50, rank: [110, 185, 340], approved: true },
-  // The maths teacher's own web games (user, 9 Dec): the card opens the site full screen INSIDE this page (an iframe;
-  // 「✕ 返回」 or the controller's Start button comes back). Keyboard (+ mouse) only, and they need the internet.
+  // Web games opened full screen INSIDE this page (an iframe; 「✕ 返回」, SELECT or Esc comes back).
+  // 腦力賽車 (11 Dec): the maths teacher's kart game rebuilt without any Nintendo material (promotion/kart_work), hosted
+  // here, played with the controller (pad: START pauses inside the kart instead of closing it). On the menu for everyone.
+  { key: 'mKart', subject: 'math', url: 'kart/index.html', input: 'extPad', pad: true, color: '#ff7a59', approved: true },
+  // The maths teacher's own web game (user, 9 Dec): keyboard + mouse, needs the internet, START also closes it.
   // secret: hidden until the ★ (bottom-right of the menu) is pressed — the booth has only controllers (user, 9 Dec).
-  { key: 'mKart', subject: 'math', url: 'https://kart.mathehk.com/', input: 'extKb', color: '#ff7a59', approved: true, secret: true },
   { key: 'mGun', subject: 'math', url: 'https://gun.mathehk.com/', input: 'extKbm', color: '#7bd88f', approved: true, secret: true },
   { key: 'eVerb', subject: 'eng', how: 'howVerb', keys: 'keysVerb', steps: 'stepsVerb', tag: 'tagVerb', hint: 'hintVerb', make: SJ.makeVerb,
     color: '#ff4fd8', time: 50, rank: [60, 280, 650], approved: true },

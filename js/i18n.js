@@ -160,7 +160,7 @@ SJ.T = {
     tagRocket: 'Moon · Mars · Earth',
     perfectLand: 'PERFECT LANDING!',
     // ── maths and English games (questions: js/content_math_eng.js) ──
-    mKart: 'Maths Kart', mGun: 'Math Survival', extKb: 'Keyboard', extKbm: 'Keyboard + mouse', extBack: '✕  Back',
+    mKart: 'Brain Rush Kart', mGun: 'Math Survival', extPad: 'Controller', extKb: 'Keyboard', extKbm: 'Keyboard + mouse', extBack: '✕  Back',
     mDash: 'Equation Dash', howDash: 'Solve for x and steer into the lane with the right answer.', keysDash: '←→ change lane   hold {A} turbo',
     mHiLo: 'Higher or Lower', howHiLo: 'Left card ? right card: ◀ smaller (<), ▶ bigger (>), {A} the same (=).', keysHiLo: '◀ <    ▶ >    {A} =', hiloUp: 'Higher', hiloDown: 'Lower', hiloSame: 'Same',
     eWhack: 'Word Whack', howWhack: 'Whack the moles with words that fit the topic.', keysWhack: '↑ → ↓ ← whack that hole',
@@ -365,7 +365,7 @@ SJ.T = {
     mDash: '方程冲刺', howDash: '解出 x，转到答案正确的那条线。', keysDash: '←→ 转线  按住 {A} 加速',
     mHiLo: '比大小', howHiLo: '左边的牌较小按 ◀（<），较大按 ▶（>），一样按 {A}。', keysHiLo: '◀ <   ▶ >   {A} =', hiloUp: '更大', hiloDown: '更小', hiloSame: '一样',
     eWhack: '词汇打地鼠', howWhack: '只打拿着符合主题的英文字的地鼠。', keysWhack: '↑ → ↓ ← 打那个洞',
-    mKart: '数学赛车', mGun: '数学生存战', extKb: '键盘', extKbm: '键盘 + 鼠标', extBack: '✕  返回',
+    mKart: '脑力赛车', mGun: '数学生存战', extPad: '手柄', extKb: '键盘', extKbm: '键盘 + 鼠标', extBack: '✕  返回',
     m24: '合24', howM24: '用 + − × ÷ 把 4 张牌算出 24。', keysM24: '←→↑↓ 选择  {A} 确定', m24Dead: '这样算不到 24，按 ↺ 重来',
     eVerb: '动词时态', eSnake: '英文串字', eError: '改错',
     
@@ -567,7 +567,7 @@ SJ.T = {
     mDash: '方程衝刺', howDash: '解出 x，轉到答案正確的那條線。', keysDash: '←→ 轉線  按住 {A} 加速',
     mHiLo: '大過定細過', howHiLo: '左邊的牌較小按 ◀（<），較大按 ▶（>），一樣按 {A}。', keysHiLo: '◀ <   ▶ >   {A} =', hiloUp: '大過', hiloDown: '細過', hiloSame: '一樣',
     eWhack: '詞彙打地鼠', howWhack: '只打拿著符合主題的英文字的地鼠。', keysWhack: '↑ → ↓ ← 打那個洞',
-    mKart: '數學賽車', mGun: '數學生存戰', extKb: '鍵盤', extKbm: '鍵盤 + 滑鼠', extBack: '✕  返回',
+    mKart: '腦力賽車', mGun: '數學生存戰', extPad: '手掣', extKb: '鍵盤', extKbm: '鍵盤 + 滑鼠', extBack: '✕  返回',
     m24: '合24', howM24: '用 + − × ÷ 把 4 張牌計出 24。', keysM24: '←→↑↓ 選擇  {A} 確定', m24Dead: '這樣計不到 24，按 ↺ 重來',
     eVerb: '動詞時態', eSnake: '英文串字', eError: '改錯',
     

@@ -8,7 +8,10 @@
   var UI = SJ.UI, C = UI.C;
   var LANGS = ['zht', 'en', 'zhs'];          // button order; 繁體中文 (first) is the default
   var LANG_LABEL = { en: 'English', zhs: '简体中文', zht: '繁體中文' };
-  var RESULTS_TIME = 15;                      // seconds before results return to the menu
+  // The results screen STAYS until A (or a click, SELECT, Esc) — user, 10 Dec: a helper must see the 🍬 before it goes
+  // (it used to go back to the menu after 15 s). The first presses are ignored: the one that ended the game, and on a
+  // 🍬 screen a bit longer, so a child still pressing A does not skip the prize before a helper has seen it.
+  var RES_GUARD = 1, RES_GUARD_PRIZE = 2;
   var HELP_FREE = 20;                         // ❓ 玩法: seconds of free pause per round (then the clock runs again)
   var INTRO_TIME = 7;                         // goal + controls, then 3-2-1 (A skips to the countdown)
 
@@ -109,7 +112,11 @@
       ext.querySelector('button').addEventListener('click', closeExt);
     }
     var fr = ext.querySelector('iframe');
-    ext.querySelector('button').textContent = T('extBack');
+    var bt = ext.querySelector('button');
+    bt.textContent = T('extBack') + (def.pad ? '  ·  SELECT' : '');
+    bt.style.top = def.pad ? '10px' : '26px'; bt.style.left = def.pad ? '10px' : '50%';
+    bt.style.transform = def.pad ? 'none' : 'translateX(-50%)'; bt.style.fontSize = def.pad ? '14px' : '18px';
+    bt.style.padding = def.pad ? '5px 12px' : '8px 18px'; bt.style.opacity = def.pad ? '0.8' : '1';
     fr.src = def.url;
     fr.onload = function () { try { fr.focus(); } catch (e) {} };            // keys go straight to the game
     ext.style.display = 'block';
@@ -146,7 +153,7 @@
     S.newHigh = S.place === 1;
     var facts = SJ.FACTS.filter(function (f) { return f.stage === k; });
     S.fact = facts[Math.floor(Math.random() * facts.length)] || null;
-    S.screen = 'results'; S.timer = RESULTS_TIME; S.resIdx = 0; S.musicT = 2.2;
+    S.screen = 'results'; S.timer = 0; S.resIdx = 0; S.musicT = 2.2;                    // S.timer counts up here
     SJ.Music.play(null); SJ.Music.duck(false);
     SJ.sfx(S.newHigh ? 'record' : 'end');
   }
@@ -165,7 +172,7 @@
     SJ.Music.duck(false);
   }
   function confirmResults() {
-    if (S.timer > RESULTS_TIME - 1) return;                   // ignore the press that ended the game
+    if (S.timer < (SJ.prize(S.rank) ? RES_GUARD_PRIZE : RES_GUARD)) return;   // ignore the press that ended the game
     if (S.resIdx === 0) startStage(S.stageIdx); else { SJ.sfx('select'); toMenu(); }
   }
   function showBanner(text, color, size) { S.banner = { text: text, color: color, size: size || 64, t: 0 }; }
@@ -189,7 +196,8 @@
     // game and a student lost the round. SELECT = back to the menu: at once outside a game, after a 1 s HOLD in a game.
     // Esc (keyboard) and ⌂ (iPad) still go back at once.
     var esc = SJ.Input.escPressed();
-    if (S.screen === 'ext') { if (esc || p.startPressed || p.selPressed) closeExt(); return; }   // the teacher's game: START / SELECT / Esc / ✕
+    // a web game: SELECT / Esc / ✕ close it; START too, except in a controller game (腦力賽車: START = pause in the kart)
+    if (S.screen === 'ext') { if (esc || p.selPressed || (p.startPressed && !SJ.STAGES[S.stageIdx].pad)) closeExt(); return; }
     if (p.startPressed) { if (S.screen === 'play') p.hintPressed = true; else p.aPressed = true; }
     // SELECT = back to the menu with ONE press, also during a game (user, 10 Dec: holding it 1 s did not work for them;
     // 「按一下select就退出」).
@@ -262,12 +270,11 @@
       if (S.stage.done()) S.doneDelay += dt; else S.doneDelay = 0;
       if (S.timer <= 0 || S.doneDelay > 2) endStage();
     } else if (S.screen === 'results') {
-      S.timer -= dt;
+      S.timer += dt;
       if (S.musicT > 0) { S.musicT -= dt; if (S.musicT <= 0) SJ.Music.play('menu'); }
       if (p.left && S.resIdx > 0) { S.resIdx = 0; SJ.sfx('move'); }
       if (p.right && S.resIdx < 1) { S.resIdx = 1; SJ.sfx('move'); }
-      if (S.timer <= 0) { toMenu(); S.langIdx = 0; }         // visitor walked away: back to 繁體中文
-      else if (p.aPressed) confirmResults();
+      if (p.aPressed) confirmResults();
     }
   }
 
@@ -584,7 +591,7 @@
       SJ.fitText(ctx, (k ? '' : '↻ ') + label, x + ow / 2, oy, ow - sz(20), sz(30), on ? C.bg : C.text);
       hit.res.push([x, oy - oh / 2, ow, oh]);
     });
-    SJ.text(ctx, T('resultsHelp') + '   ·   ' + T('backIn') + ' ' + Math.ceil(S.timer), W / 2, H * 0.955, sz(20), C.dim, 'center', '500');
+    SJ.text(ctx, T('resultsHelp'), W / 2, H * 0.955, sz(20), C.dim, 'center', '500');
   }
 
   // Slow computer? Glow effects (shadowBlur) are the most expensive part of drawing. If the game runs below

@@ -6,9 +6,9 @@
 // ◀ = "<" (the left card is smaller), ▶ = ">" (the left card is bigger), A = "=" (the same value, e.g. 1/2 and 50%). Each pair has a time limit (5 s → 4 s); the
 // right card then slides to the left and a new card comes in. Right: 10 + quick bonus (up to +5, within 3 s) +
 // combo / FEVER — a long streak is the point of the game. Wrong: −5 (never below 0; user, 10 Dec: pressing at random
-// scored too much). Too slow: no points lost. Either way the right comparison is shown in green for 1.2 s (e.g. 2³ = 8 > √50 ≈ 7.07).
+// scored too much). Too slow: no points lost. Either way the right comparison is shown in green for 2.5 s (e.g. 2³ = 8 > √50 ≈ 7.07).
 // Levels (by time): 1 = whole numbers, simple fractions and decimals · 2 = + percentages, indices, square roots ·
-// 3 = + close calls (π, 22/7, 1/3 vs 0.33, 2⁻¹, (−2)² vs −2²). About 1 card in 6 has the same value.
+// 3 = + close calls (π, 22/7, 1/3 vs 0.33, 2⁻¹, (−2)² vs −2²). About 1 card in 5 has the same value.
 // WIDE: the cards are centred in a play area as wide as the screen allows (SJ.stageVW).
 (function (SJ) {
   var M = '−';
@@ -27,7 +27,9 @@
             ['0.45', 0.45], ['0.05', 0.05], ['√0.25', 0.5], ['1.4', 1.4], ['1.41', 1.41], ['3.2', 3.2], ['0.67', 0.67]];
   var POOLS = [L1, L1.concat(L2), L1.concat(L2, L3)];
   // LIMIT: time per pair — sized for a student who has to THINK (10 Dec); quick answers still get the quick bonus
-  var EQ = 1e-9, SAME_SHARE = 0.17, QUICK_T = 3, FLIP = 0.25, SHOW_BAD = 1.2, SHOW_OK = 0.4, LIMIT = [7, 6.5, 6];
+  // SAME_SHARE 0.3 and SHOW_BAD 2.5 (10 Dec, prize test): pressing ◀ ▶ blindly was right almost half the time and
+  // reached A in about 1 round in 12; now about 1 in 400, while a thinking player still gets A (see tests/prize.test.js)
+  var EQ = 1e-9, SAME_SHARE = 0.3, QUICK_T = 3, FLIP = 0.25, SHOW_BAD = 2.5, SHOW_OK = 0.4, LIMIT = [7, 6.5, 6];
   SJ.HILO_CARDS = { L1: L1, L2: L2, L3: L3 };
   function same(a, b) { return Math.abs(a - b) < EQ; }
   // what the true answer is: 1 = bigger, -1 = smaller, 0 = same

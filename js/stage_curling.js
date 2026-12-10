@@ -16,7 +16,9 @@
     carpet: { mu: 2.2, fill: '#a3365a', line: 'rgba(255,190,210,0.35)', text: '#fff0f5' }
   };
   var KINDS = ['ice', 'wood', 'carpet'];
-  var TIME_K = 550, PMIN = 0.06, PERIOD = [2.2, 1.9, 1.6], GHOST_SHOTS = 3, SHOW = 1.0, RINGS = [45, 100, 165];
+  // SHOW_MISS (10 Dec, prize test): pressing A in a steady rhythm without looking pushes about the same power every
+  // time and reached A in about 1 round in 60; a miss now waits 2.2 s (a hit 1 s), so fewer blind shots fit in a round
+  var TIME_K = 550, PMIN = 0.06, PERIOD = [2.2, 1.9, 1.6], GHOST_SHOTS = 3, SHOW = 1.0, SHOW_MISS = 2.2, RINGS = [45, 100, 165];
   var LY = 470, LH = 120;                                       // lane centre and half height (virtual px)
   SJ.CURL_SURF = SURF;
 
@@ -86,7 +88,7 @@
         SJ.oops(p);                                                   // no points lost
         p.reveal = { key: p.x > p.lane.tx ? 'curlFar' : 'curlShort' };
       }
-      p.phase = 'show'; p.t = SHOW; p.shots++;
+      p.phase = 'show'; p.t = p.ring ? SHOW : SHOW_MISS; p.shots++;
     }
 
     st.update = function (dt, inputs) {
