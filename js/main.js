@@ -472,12 +472,12 @@
     ctx.strokeStyle = hc; ctx.lineWidth = 3; rr(hbx, hby, hbw, hbh, 14); ctx.stroke();
     SJ.text(ctx, '❓' + (hk ? ' ' + hk : ''), hbx + hbw / 2, hby + hbh / 2 + 1, 28, S.help ? '#060a17' : C.text, 'center', '800');
     hit.help = [fx + (hbx - 10) * s, fy + (hby - 10) * s, (hbw + 20) * s, (hbh + 20) * s];
-    // ⌂ 退出 (user, 10 Dec: 「進行遊戲的時候沒有退出的按鈕」): left of ❓. Controller: press HOME (red, easy to see) or SELECT; keyboard: Esc;
+    // ⌂ 退出 (user, 10 Dec: 「進行遊戲的時候沒有退出的按鈕」): left of ❓. Controller: press SELECT (not HOME: the computer reacts to it too); keyboard: Esc;
     // mouse: click. On a touch screen the ⌂ of the touch buttons (top-left) does it, so it is not drawn twice.
     var ebx = hbx, cMax = VW;
     hit.exit = null;
     if (!touch) {
-      var ek = VW >= 1100 ? (padOn ? 'HOME' : 'Esc') : '', ebw = ek ? (padOn ? 130 : 110) : 60;
+      var ek = VW >= 1100 ? (padOn ? 'SELECT' : 'Esc') : '', ebw = ek ? (padOn ? 150 : 110) : 60;
       ebx = hbx - 14 - ebw;
       ctx.fillStyle = 'rgba(255,255,255,0.08)'; rr(ebx, hby, ebw, hbh, 14); ctx.fill();
       ctx.strokeStyle = C.dim; ctx.lineWidth = 3; rr(ebx, hby, ebw, hbh, 14); ctx.stroke();

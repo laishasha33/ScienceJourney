@@ -76,7 +76,8 @@
     <tr data-b="0,1"><td>A 或 B</td><td>確定、放下、發射、推冰壺；<b>按住</b> = 加速（方程衝刺）。在 ★ 上按住 A 2 秒 = 顯示／隱藏老師的遊戲</td></tr>
     <tr data-b="3"><td>Y</td><td>❓ 玩法（遊戲暫停，再按 Y 或 A 繼續）</td></tr>
     <tr data-b="9"><td>START</td><td>遊戲中 = 暫停（打開 ❓ 玩法）；選單和結果頁 = 確定</td></tr>
-    <tr data-b="8,16"><td>HOME 或 SELECT</td><td>返回主頁（遊戲中也是按一下就退出，分數不會保留）</td></tr>
+    <tr data-b="8"><td>SELECT</td><td>返回主頁（遊戲中也是按一下就退出，分數不會保留）</td></tr>
+    <tr data-b="16"><td>HOME</td><td><b>不要按</b>：電腦會打開自己的主頁（Mac）或 Game Bar（Windows）。建議用膠紙貼住</td></tr>
     <tr data-b="2,4,5,6,7,10,11"><td>X、LB、RB、LT、RT、右搖桿</td><td>遊戲不用（按了也沒有反應）</td></tr>
     <tr><td>TURBO、MACRO</td><td><b>不要開</b>：開了 TURBO，「按住 A」會變成連續快按，方程衝刺會失靈</td></tr>
   </table>
@@ -90,7 +91,7 @@
     10: '左搖桿（按下）', 11: '右搖桿（按下）', 12: '方向鍵 ↑', 13: '方向鍵 ↓', 14: '方向鍵 ←', 15: '方向鍵 →', 16: 'HOME' };
   var USE = { 0: '確定／放下／發射', 1: '確定（和 A 一樣）', 2: '沒有用途', 3: '❓ 玩法', 4: '沒有用途', 5: '沒有用途',
     6: '沒有用途', 7: '沒有用途', 8: '返回主頁（按一下）', 9: '遊戲中暫停；選單中確定', 10: '沒有用途', 11: '沒有用途',
-    12: '向上', 13: '向下', 14: '向左', 15: '向右', 16: '返回主頁（按一下）' };
+    12: '向上', 13: '向下', 14: '向左', 15: '向右', 16: '不要按：電腦會打開自己的主頁' };
   var status = document.getElementById('status'), now = document.getElementById('now'), raw = document.getElementById('raw');
   var rows = Array.prototype.slice.call(document.querySelectorAll('#uses tr[data-b]'));
   var last = '';

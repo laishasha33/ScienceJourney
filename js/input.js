@@ -66,7 +66,8 @@ SJ.Input = (function () {
     s.a = b(0) || b(1);          // A or B: either big button confirms
     s.h = b(3);                  // Y: ❓ 玩法 (X does nothing: a stray X must not pause the game)
     s.start = b(9);              // START: pause (❓) in a game, OK in the menus — no longer quits a game
-    s.sel = b(8) || b(16);       // HOME (the big red button — user, 10 Dec) or SELECT: back to the menu, one press
+    s.sel = b(8);                // SELECT: back to the menu, one press. NOT HOME (16): on the Mac it also opened the
+                                 // computer's own home screen (user, 10 Dec) — Windows opens the Xbox Game Bar
     s.l = ax < -DIR; s.r = ax > DIR; s.u = ay < -DIR; s.d = ay > DIR;
     return s;
   }
