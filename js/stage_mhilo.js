@@ -1,9 +1,9 @@
 // 大過定細過 mHiLo — Higher or Lower with numbers (9 Dec; the user asked how it plays, built while the user slept so
 // the maths tab has a controller game next to 合24). Topics: negative numbers, fractions, decimals, percentages,
 // indices, square roots, π — comparing numbers written in different ways.
-// BOTH cards are face up (user, 10 Dec: a face-down card made it pure luck). Press the side of the BIGGER card
-// (user, 10 Dec: left button = ">", right button = "<"): ◀ = ">" (left bigger), ▶ = "<" (right bigger),
-// A = "=" (the same value, e.g. 1/2 and 50%). Each pair has a time limit (5 s → 4 s); the
+// BOTH cards are face up (user, 10 Dec: a face-down card made it pure luck). Read it as "left ? right" and press the
+// sign, the arrow pointing the same way (user, 10 Dec morning — the evening before it was the other way round):
+// ◀ = "<" (the left card is smaller), ▶ = ">" (the left card is bigger), A = "=" (the same value, e.g. 1/2 and 50%). Each pair has a time limit (5 s → 4 s); the
 // right card then slides to the left and a new card comes in. Right: 10 + quick bonus (up to +5, within 3 s) +
 // combo / FEVER — a long streak is the point of the game. Wrong: −5 (never below 0; user, 10 Dec: pressing at random
 // scored too much). Too slow: no points lost. Either way the right comparison is shown in green for 1.2 s (e.g. 2³ = 8 > √50 ≈ 7.07).
@@ -107,8 +107,8 @@
           return;
         }
         p.qT += dt;
-        // press the side of the bigger card: ◀ ">" (the left card is bigger), ▶ "<" (the right card), A "=" (the same)
-        if (inp.left) guess(p, -1, i); else if (inp.right) guess(p, 1, i); else if (inp.aPressed) guess(p, 0, i);
+        // "left ? right": ◀ "<" (the left card is smaller = the right one is bigger), ▶ ">" (the left card is bigger), A "="
+        if (inp.left) guess(p, 1, i); else if (inp.right) guess(p, -1, i); else if (inp.aPressed) guess(p, 0, i);
         else if (p.qT > st.limit()) guess(p, 'late', i);           // too slow: counts as a miss (no points lost)
       });
     };
@@ -161,8 +161,8 @@
         ctx.fillStyle = 'rgba(255,255,255,0.08)'; SJ.UI.roundRect(ctx, CX - qw / 2, 628, qw, 14, 7); ctx.fill();
         ctx.fillStyle = p.qT < QUICK_T ? '#ffc94a' : '#ff7a59'; SJ.UI.roundRect(ctx, CX - qw / 2, 628, qw * left, 14, 7); ctx.fill();
       }
-      // the 3 choices, placed like the buttons: ◀ ">"   A "="   ▶ "<"
-      var bw = 170 * Math.min(K, 1.2), gap = 34, by = 718, keys = [['◀', '>', -1], [SJ.btn('{A}'), '=', 0], ['▶', '<', 1]];
+      // the 3 choices, placed like the buttons: ◀ "<"   A "="   ▶ ">"
+      var bw = 170 * Math.min(K, 1.2), gap = 34, by = 718, keys = [['◀', '<', 1], [SJ.btn('{A}'), '=', 0], ['▶', '>', -1]];
       keys.forEach(function (k, j) {
         var x = CX + (j - 1) * (bw + gap), on = p.result && p.lastGuess === k[2];
         ctx.fillStyle = on ? (p.result === 'ok' ? 'rgba(60,120,40,0.95)' : 'rgba(120,30,45,0.95)') : 'rgba(14,22,46,0.95)';
