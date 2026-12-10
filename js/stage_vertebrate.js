@@ -370,13 +370,13 @@
     st.level = function () { return st.elapsed < 12 ? 1 : (st.elapsed < 27 ? 2 : 3); };
     var TRICK_SHARE = [0, 0.45, 0.7];
 
-    // NO animal twice in one round (user, 7 Dec: 「請不要重複」). There are 44 animals; even a very fast player sees
-    // about 35 in 45 s. Animals from the previous round come last, so 再玩一次 shows new animals first.
+    // NO animal twice in one round (user, 7 Dec: 「請不要重複」). There are 58 animals (10 Dec: +14 for 50 s rounds);
+    // even a very fast player sees about 48 in 50 s. Animals from the previous round come last, so 再玩一次 shows new animals first.
     var shown = [], avoid = lastShown.slice();
     lastShown = shown;
     function pick(p) {
       var all = SJ.VERTEBRATES, wantTrick = r() < TRICK_SHARE[st.level() - 1];
-      if (all.every(function (d) { return shown.indexOf(d) >= 0; })) shown.length = 0;   // all 44 seen: start again
+      if (all.every(function (d) { return shown.indexOf(d) >= 0; })) shown.length = 0;   // all seen: start again
       var last2 = p.recent.slice(-2).map(function (x) { return x.g; });
       function fresh(d) { return shown.indexOf(d) < 0 && p.recent.indexOf(d) < 0; }
       function notThree(d) { return !(last2.length === 2 && last2[0] === d.g && last2[1] === d.g); }   // not 3 of one group in a row
@@ -419,7 +419,7 @@
         p.boxFx = { lane: c.lane, ok: true, t: 0.5 };
         p.gapT = NEXT_GAP;
       } else {
-        SJ.oops(p);
+        SJ.oops(p); SJ.penalty(p, x, BOX_Y - 70);                      // −5 (user, 10 Dec: every game where you pick an answer)
         p.freeze = FREEZE;
         p.reveal = { text: SJ.vertAnswer(c.d, lang), t: FREEZE + 0.5 };
         p.boxFx = { lane: LANES.indexOf(c.d.g), ok: false, wrong: c.lane, t: FREEZE + 0.5 };

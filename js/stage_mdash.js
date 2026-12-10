@@ -89,7 +89,7 @@
             p.boost = Math.min(0.4, p.boost + 0.05); p.right++;
             p.flash = { ok: true, lane: p.lane, vals: g.vals, x: p.q.x, t: 0.5 };
           } else {
-            SJ.oops(p, 8);
+            SJ.oops(p, 8); SJ.penalty(p, p.carX, CAR_Y - 120);           // −5 (user, 10 Dec)
             p.boost = 0; p.freeze = FREEZE;
             p.flash = { ok: false, lane: p.lane, right: g.vals.indexOf(p.q.x), vals: g.vals, x: p.q.x, t: 1.3 };
           }

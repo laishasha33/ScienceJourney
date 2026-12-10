@@ -81,7 +81,7 @@
               SJ.award(p, 10 + bonus, { x: CX, y: TOP - 110, color: '#ff4fd8', perfect: bonus >= 7, label: bonus ? '⚡' : '', size: 40 });
               p.step = 2;
             } else {
-              SJ.oops(p);
+              SJ.oops(p); SJ.penalty(p, CX, TOP - 110);                  // −5 (user, 10 Dec)
               showCorrect(p, false, FREEZE + 0.3);
             }
           }
@@ -94,7 +94,7 @@
               if (SJ.FX) SJ.FX.burst(CX, TOP, '#a3ff4f', 26);
               showCorrect(p, true, SHOW_OK);
             } else {
-              SJ.oops(p);
+              SJ.oops(p); SJ.penalty(p, CX, 640);                        // −5
               showCorrect(p, false, FREEZE);
             }
           }

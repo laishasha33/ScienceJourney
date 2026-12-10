@@ -59,7 +59,10 @@
     var PEN_X = 230, GX0 = 60, GX1 = VWS - 20, GY0 = 120, GY1 = 860, V = [120, 165];
     // 10 Dec: the gaps between gates are filled with ⭐ stars (+3 each, random temperatures) so 45 s never feels empty.
     // (Closer gates were tried: a player who reacts 0.3 s late could not reach some of them — unfair, so not used.)
-    var FIRST = 3.0, GAP = [3.4, 2.3], HW = [14, 11, 8], MARGIN = [0.75, 0.6, 0.45];
+    // 10 Dec (user: 「反應要太快」→「門和門之間的距離長一點」): gates about 1 s further apart, and that extra time is
+    // spare time for the student (MARGIN), not a harder jump. Simulated student who needs 0.9 s to read a gate:
+    // level 1/2/3 gates passed 83/57/39 % → 100/98/75 %.
+    var FIRST = 3.0, GAP = [4.4, 3.2], HW = [14, 11, 8], MARGIN = [1.5, 1.2, 0.9];
     var st = { elapsed: 0, duration: duration || 45, dist: 0, vw: VWS };
     st.done = function () { return false; };
     st.level = function () { var f = st.elapsed / st.duration; return f < 0.3 ? 1 : (f < 0.65 ? 2 : 3); };

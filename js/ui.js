@@ -72,6 +72,31 @@ SJ.UI = (function () {
       ctx.moveTo(-16, 6); ctx.lineTo(-30, 30); ctx.lineTo(-16, 26); ctx.moveTo(16, 6); ctx.lineTo(30, 30); ctx.lineTo(16, 26);
       ctx.moveTo(8, -12); ctx.arc(0, -12, 8, 0, Math.PI * 2);
       ctx.moveTo(-8, 30); ctx.lineTo(0, 46); ctx.lineTo(8, 30); ctx.stroke();
+    } else if (key === 'curling') {                              // curling stone sliding: body, handle, speed lines
+      roundRect(ctx, -30, -4, 64, 38, 17);
+      ctx.moveTo(-12, -4); ctx.lineTo(-12, -22); ctx.lineTo(22, -22);
+      ctx.moveTo(-60, 4); ctx.lineTo(-42, 4); ctx.moveTo(-66, 18); ctx.lineTo(-44, 18); ctx.moveTo(-58, 32); ctx.lineTo(-42, 32);
+      ctx.stroke();
+    } else if (key === 'mPop') {                                 // a balloon on a string and a dart
+      ctx.ellipse(-6, -14, 26, 32, 0, 0, Math.PI * 2);
+      ctx.moveTo(-6, 18); ctx.quadraticCurveTo(-16, 32, -4, 46);
+      ctx.moveTo(34, 46); ctx.lineTo(34, 2); ctx.moveTo(26, 12); ctx.lineTo(34, 0); ctx.lineTo(42, 12);
+      ctx.stroke();
+    } else if (key === 'eMemory') {                              // two cards, one turned over
+      roundRect(ctx, -46, -34, 40, 56, 8); ctx.stroke();            // (roundRect starts a new path: stroke each one)
+      roundRect(ctx, 6, -22, 40, 56, 8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-34, -10); ctx.lineTo(-18, -10); ctx.moveTo(-34, 2); ctx.lineTo(-22, 2);
+      ctx.moveTo(35, 6); ctx.arc(26, 6, 9, 0, Math.PI * 2); ctx.stroke();
+    } else if (key === 'mCatch') {                               // a basket catching a falling number
+      ctx.moveTo(-40, 8); ctx.lineTo(40, 8); ctx.lineTo(30, 44); ctx.lineTo(-30, 44); ctx.closePath();
+      ctx.moveTo(14, -30); ctx.arc(0, -30, 14, 0, Math.PI * 2);
+      ctx.moveTo(0, -10); ctx.lineTo(0, -2);
+      ctx.stroke();
+    } else if (key === 'eHunt') {                                // letter tiles on a grid, a path between them
+      roundRect(ctx, -46, -40, 34, 34, 6); ctx.stroke(); roundRect(ctx, 12, -40, 34, 34, 6); ctx.stroke(); roundRect(ctx, 12, 12, 34, 34, 6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-12, -23); ctx.lineTo(12, -23); ctx.moveTo(29, -6); ctx.lineTo(29, 12);
+      ctx.moveTo(-36, -30); ctx.lineTo(-29, -14); ctx.lineTo(-22, -30);
+      ctx.stroke();
     } else if (key === 'subj_math') {                            // + − × ÷
       ctx.moveTo(-40, -22); ctx.lineTo(-8, -22); ctx.moveTo(-24, -38); ctx.lineTo(-24, -6);
       ctx.moveTo(8, -22); ctx.lineTo(40, -22);

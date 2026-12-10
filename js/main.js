@@ -9,6 +9,7 @@
   var LANGS = ['zht', 'en', 'zhs'];          // button order; 繁體中文 (first) is the default
   var LANG_LABEL = { en: 'English', zhs: '简体中文', zht: '繁體中文' };
   var RESULTS_TIME = 15;                      // seconds before results return to the menu
+  var HELP_FREE = 20;                         // ❓ 玩法: seconds of free pause per round (then the clock runs again)
   var INTRO_TIME = 7;                         // goal + controls, then 3-2-1 (A skips to the countdown)
 
   var S = {
@@ -20,7 +21,7 @@
     resIdx: 0,                                // results: 0 = play again, 1 = choose another mission
     banner: null, lastLevel: 1, lastFever: false, rush: false, musicT: 0
   };
-  var hit = { langs: [], cards: [], music: null, res: [], tabs: [], star: null };
+  var hit = { langs: [], cards: [], music: null, res: [], tabs: [], star: null, help: null, exit: null };
   var STAR_HOLD = 2;                                   // seconds to hold A on the ★ (staff only: keyboard games)   // clickable areas, filled while drawing
 
   function lang() { return LANGS[S.langIdx]; }
@@ -57,6 +58,11 @@
     function inside(r) { return r && x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
     if (S.screen === 'results') {
       hit.res.forEach(function (r, k) { if (inside(r)) { S.resIdx = k; confirmResults(); } });
+      return;
+    }
+    if (S.screen === 'play') {                                 // ❓ 玩法: tap ❓ to open, tap anywhere to close
+      if (inside(hit.exit)) { SJ.sfx('move'); toMenu(); return; }  // ⌂ 退出 (user, 10 Dec)
+      if (S.help || inside(hit.help)) { S.help = !S.help; SJ.sfx(S.help ? 'select' : 'move'); }
       return;
     }
     if (S.screen !== 'menu') return;
@@ -125,7 +131,7 @@
     SJ.stageVW = playVW();                            // stages that can be wide read this (see playVW)
     S.stage = def.make((Date.now() & 0x7fffffff) || 1, 1, lang(), def.time);
     S.screen = 'intro'; S.timer = INTRO_TIME; S.doneDelay = 0; S.lastBeep = 99;
-    S.banner = null; S.lastLevel = 1; S.lastFever = false; S.rush = false; S.resIdx = 0;
+    S.banner = null; S.lastLevel = 1; S.lastFever = false; S.rush = false; S.resIdx = 0; S.help = false; S.helpUsed = 0;
     SJ.FX.clear();
     SJ.sfx('select');
   }
@@ -170,7 +176,7 @@
     return {
       x: Math.abs(a.x) >= Math.abs(b.x) ? a.x : b.x, y: Math.abs(a.y) >= Math.abs(b.y) ? a.y : b.y,
       aHeld: a.aHeld || b.aHeld, aPressed: a.aPressed || b.aPressed, hintPressed: a.hintPressed || b.hintPressed,
-      startPressed: a.startPressed || b.startPressed,
+      startPressed: a.startPressed || b.startPressed, selPressed: a.selPressed || b.selPressed, selHeld: a.selHeld || b.selHeld,
       left: a.left || b.left, right: a.right || b.right, up: a.up || b.up, down: a.down || b.down
     };
   }
@@ -178,9 +184,16 @@
   function update(dt) {
     SJ.Input.poll();
     var p = combined();
-    if (p.aPressed || p.hintPressed || p.left || p.right || p.up || p.down) SJ.Sound.unlock();   // try to start sound
-    var back = SJ.Input.escPressed() || p.startPressed;
-    if (S.screen === 'ext') { if (back) closeExt(); return; }       // the teacher's game: Start / Esc / ✕ comes back
+    if (p.aPressed || p.hintPressed || p.startPressed || p.left || p.right || p.up || p.down) SJ.Sound.unlock();   // try to start sound
+    // Booth controller (NS21, 9 Dec): START = pause (opens ❓) in a game and OK everywhere else — before, START quit the
+    // game and a student lost the round. SELECT = back to the menu: at once outside a game, after a 1 s HOLD in a game.
+    // Esc (keyboard) and ⌂ (iPad) still go back at once.
+    var esc = SJ.Input.escPressed();
+    if (S.screen === 'ext') { if (esc || p.startPressed || p.selPressed) closeExt(); return; }   // the teacher's game: START / SELECT / Esc / ✕
+    if (p.startPressed) { if (S.screen === 'play') p.hintPressed = true; else p.aPressed = true; }
+    // SELECT = back to the menu with ONE press, also during a game (user, 10 Dec: holding it 1 s did not work for them;
+    // 「按一下select就退出」).
+    var back = esc || p.selPressed;
     if (back && S.screen !== 'menu') { toMenu(); return; }
     if (S.screen === 'menu') {
       var before = S.focus + ':' + S.langIdx + ':' + S.subj, tabs = hasTabs();
@@ -223,6 +236,14 @@
       if (S.timer <= 3 && beat !== S.lastBeep && beat > 0) { S.lastBeep = beat; SJ.sfx('count'); SJ.Music.play(null); }
       if (S.timer <= 0) { S.screen = 'play'; S.timer = SJ.STAGES[S.stageIdx].time; S.lastBeep = 99; SJ.sfx('go'); SJ.Music.play('play'); }
     } else if (S.screen === 'play') {
+      // ❓ 玩法 (user, 9 Dec): Y on a controller, H on a keyboard (or tap ❓) opens 3 short steps; the game and
+      // the clock wait. Y again or A closes it (that A is not passed to the game).
+      if (p.hintPressed) { S.help = !S.help; SJ.sfx(S.help ? 'select' : 'move'); }
+      else if (S.help && p.aPressed) { S.help = false; SJ.sfx('move'); return; }
+      // Free pause: 20 s per round (enough to read 3 steps). After that the clock runs while the panel is open, so ❓
+      // can't be used to think about a number card / equation for free, and a paused game left alone still ends.
+      if (S.help) { S.helpUsed += dt; if (S.helpUsed > HELP_FREE) { S.timer -= dt; if (S.timer <= 0) endStage(); } return; }
+      p.hintPressed = false;                                  // (合24's hint is its 💡 button on screen)
       S.timer -= dt;
       var secs = Math.ceil(S.timer);
       if (secs <= 5 && secs > 0 && secs !== S.lastBeep) { S.lastBeep = secs; SJ.sfx('tick'); }
@@ -378,6 +399,31 @@
     }
   }
 
+  // ❓ 玩法: 3 numbered steps for this game over the whole play area (the game underneath is hidden while paused,
+  // so pausing does not give time to study the cards / the question)
+  function drawHelp(def, VW, t) {
+    var col = def.color || C.cyan, hw = Math.min(VW - 60, 1100), hx = VW / 2 - hw / 2, top = 110, bot = SJ.VH - 30;
+    ctx.fillStyle = '#060a17'; ctx.fillRect(0, 80, VW, SJ.VH - 80);
+    ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 24; ctx.strokeStyle = col; ctx.lineWidth = 3;
+    rr(hx, top, hw, bot - top, 24); ctx.stroke(); ctx.restore();
+    UI.glowText(ctx, '❓ ' + T('help'), VW / 2, top + 62, 50, col, 'center', '800');
+    SJ.fitText(ctx, T(def.key), VW / 2, top + 122, hw - 80, 30, C.dim);
+    var steps = def.steps ? T(def.steps).split('\n') : [T(def.how), def.keys ? T(def.keys) : ''].filter(Boolean);
+    var fs = 36, lh = 48, gap = 34, tx = hx + 130, tw = hw - 180;
+    var wrapped = steps.map(function (st) { return wrapLines(st, fs, tw, '600'); });
+    var total = wrapped.reduce(function (a, l) { return a + l.length * lh + gap; }, -gap) - lh;
+    var y = Math.max(top + 210, (top + 160 + bot - 100) / 2 - total / 2);      // centred between the name and the footer
+    wrapped.forEach(function (lines, k) {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(hx + 70, y, 28, 0, Math.PI * 2); ctx.fill();
+      SJ.text(ctx, String(k + 1), hx + 70, y + 1, 32, '#060a17', 'center', '800');
+      lines.forEach(function (ln, j) { SJ.text(ctx, ln, tx, y + j * lh, fs, C.text, 'left', '600'); });
+      y += lines.length * lh + 34;
+    });
+    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 5);
+    SJ.fitText(ctx, T('helpGo'), VW / 2, bot - 50, hw - 60, 30, C.amber);
+    ctx.globalAlpha = 1;
+  }
+
   // The stage is drawn in its own VW x 900 area in the middle (VW = 800, or wider for stages with st.vw);
   // the bars at the sides become info panels when there is room for them.
   function drawPlay() {
@@ -413,14 +459,40 @@
       UI.glowText(ctx, S.banner.text, VW / 2, 435, S.banner.size * sc, S.banner.color, 'center', '800');
       ctx.globalAlpha = 1;
     }
+    if (S.help) drawHelp(def, VW, t);
     // top bar inside the play area
     ctx.fillStyle = 'rgba(6,10,23,0.97)'; ctx.fillRect(0, 0, VW, 80);
     ctx.fillStyle = def.color || C.cyan; ctx.fillRect(0, 78, VW, 2);
     SJ.text(ctx, T('score') + ' ' + score, 20, 40, 32, C.cyan, 'left', '800');
     SJ.text(ctx, secs + 's', VW - 20, 40, 34, secs <= 10 ? C.red : C.text, 'right', '800');
+    // ❓ 玩法 button, left of the time: shows its key (Y controller · H keyboard · tap on a touch screen)
+    var padOn = SJ.Input.padCount && SJ.Input.padCount() > 0, hk = padOn ? 'Y' : (touch ? '' : 'H');
+    var hbw = hk ? 92 : 60, hbx = VW - 120 - hbw, hby = 14, hbh = 52, hc = def.color || C.cyan;
+    ctx.fillStyle = S.help ? hc : 'rgba(255,255,255,0.08)'; rr(hbx, hby, hbw, hbh, 14); ctx.fill();
+    ctx.strokeStyle = hc; ctx.lineWidth = 3; rr(hbx, hby, hbw, hbh, 14); ctx.stroke();
+    SJ.text(ctx, '❓' + (hk ? ' ' + hk : ''), hbx + hbw / 2, hby + hbh / 2 + 1, 28, S.help ? '#060a17' : C.text, 'center', '800');
+    hit.help = [fx + (hbx - 10) * s, fy + (hby - 10) * s, (hbw + 20) * s, (hbh + 20) * s];
+    // ⌂ 退出 (user, 10 Dec: 「進行遊戲的時候沒有退出的按鈕」): left of ❓. Controller: press HOME (red, easy to see) or SELECT; keyboard: Esc;
+    // mouse: click. On a touch screen the ⌂ of the touch buttons (top-left) does it, so it is not drawn twice.
+    var ebx = hbx, cMax = VW;
+    hit.exit = null;
+    if (!touch) {
+      var ek = VW >= 1100 ? (padOn ? 'HOME' : 'Esc') : '', ebw = ek ? (padOn ? 130 : 110) : 60;
+      ebx = hbx - 14 - ebw;
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; rr(ebx, hby, ebw, hbh, 14); ctx.fill();
+      ctx.strokeStyle = C.dim; ctx.lineWidth = 3; rr(ebx, hby, ebw, hbh, 14); ctx.stroke();
+      SJ.text(ctx, '⌂' + (ek ? ' ' + ek : ''), ebx + ebw / 2, hby + hbh / 2 + 1, ek ? 24 : 30, C.text, 'center', '800');
+      hit.exit = [fx + (ebx - 6) * s, fy + (hby - 10) * s, (ebw + 12) * s, (hbh + 20) * s];
+      cMax = 2 * (ebx - 16 - VW / 2);                            // the COMBO text in the middle must not reach the ⌂
+    }
     var combo = p0.streak || 0;
-    if (fev) UI.glowText(ctx, 'FEVER ×2  ·  COMBO ' + combo, VW / 2, 40, 28, C.mag, 'center', '800', 12);
-    else if (combo >= 2) UI.glowText(ctx, 'COMBO ×' + combo, VW / 2, 40, 30, C.amber, 'center', '800', 12);
+    function midText(str, size, col) {
+      ctx.font = '800 ' + size + 'px ' + SJ.FONT;
+      var w = ctx.measureText(str).width;
+      UI.glowText(ctx, str, VW / 2, 40, w > cMax ? Math.max(14, size * cMax / w) : size, col, 'center', '800', 12);
+    }
+    if (fev) midText('FEVER ×2  ·  COMBO ' + combo, 28, C.mag);
+    else if (combo >= 2) midText('COMBO ×' + combo, 30, C.amber);
     else if (fx < 150) {                                       // no side panels (wide play area): today's best to beat
       var tb = getTop(def.key)[0];
       if (tb !== undefined) SJ.text(ctx, T('best') + ' ' + tb, VW / 2, 40, 24, C.amber, 'center', '700');
@@ -451,7 +523,7 @@
     // (touch: leave it out when the D-pad, 270 px from the bottom, would cover it — wide, short screens)
     if (nextIdx !== undefined && !(touch && H * Y[7] + 14 * u > H - 276)) {
       var need = def.rank[nextIdx] - score, nr = ['B', 'A', 'S'][nextIdx];
-      SJ.fitText(ctx, T('nextRank').replace('{N}', need).replace('{R}', nr), cx, H * Y[7], pw, 20 * u, C.dim, 'center', '600');
+      SJ.fitText(ctx, T('nextRank').replace('{N}', need).replace('{R}', nr + (SJ.prize(nr) ? ' 🍬' : '')), cx, H * Y[7], pw, 20 * u, C.dim, 'center', '600');
     }
     // right panel: time, today's top 5 (with where you are now), controls
     var rx = W - sideR / 2;
@@ -480,6 +552,8 @@
     SJ.text(ctx, T('rankL'), W / 2, H * 0.21, sz(22), C.dim, 'center', '700');
     var pulse = 1 + 0.04 * Math.sin(t * 4);
     UI.glowText(ctx, S.rank, W / 2, H * 0.305, sz(160 * pulse), UI.RANK_COLOR[S.rank], 'center', '800');
+    // 🍬 (user, 10 Dec): rank A or S wins a small prize at the booth — a candy on each side of the letter
+    if (SJ.prize(S.rank)) [-1, 1].forEach(function (d) { SJ.emoji(ctx, '🍬', W / 2 + d * sz(150), H * 0.305, sz(84 * pulse)); });
     SJ.text(ctx, T('score') + '  ' + S.score, W / 2, H * 0.415, sz(52), C.text, 'center', '800');
     if (S.place) UI.glowText(ctx, T('place').replace('{N}', S.place) + (S.newHigh ? '  🏆 ' + T('newHigh') : ''), W / 2, H * 0.485, sz(32), C.lime, 'center', '800', 10);
     else SJ.text(ctx, T('notTop'), W / 2, H * 0.485, sz(28), C.dim, 'center', '600');

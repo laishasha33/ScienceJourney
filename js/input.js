@@ -9,7 +9,7 @@ SJ.Input = (function () {
   var DEAD = 0.3, DIR = 0.6;
 
   function blank() {
-    return { x: 0, y: 0, a: false, h: false, start: false, l: false, r: false, u: false, d: false };
+    return { x: 0, y: 0, a: false, h: false, start: false, sel: false, l: false, r: false, u: false, d: false };
   }
 
   window.addEventListener('keydown', function (e) {
@@ -19,7 +19,7 @@ SJ.Input = (function () {
   window.addEventListener('keyup', function (e) { keys[e.code] = false; });
   window.addEventListener('blur', function () { keys = {}; });
 
-  // h = hint (keyboard H; on a controller the Y or X button)
+  // h = ❓ 玩法 (keyboard H; on a controller the Y button)
   var P1KEYS = { l: ['KeyA'], r: ['KeyD'], u: ['KeyW'], d: ['KeyS'], a: ['Space'], h: ['KeyH'] };
   var P2KEYS = { l: ['ArrowLeft'], r: ['ArrowRight'], u: ['ArrowUp'], d: ['ArrowDown'], a: ['Enter', 'NumpadEnter'], h: ['KeyH'] };
 
@@ -38,7 +38,7 @@ SJ.Input = (function () {
     return {
       x: Math.abs(a.x) >= Math.abs(b.x) ? a.x : b.x,
       y: Math.abs(a.y) >= Math.abs(b.y) ? a.y : b.y,
-      a: a.a || b.a, h: a.h || b.h, start: a.start || b.start,
+      a: a.a || b.a, h: a.h || b.h, start: a.start || b.start, sel: a.sel || b.sel,
       l: a.l || b.l, r: a.r || b.r, u: a.u || b.u, d: a.d || b.d
     };
   }
@@ -52,10 +52,21 @@ SJ.Input = (function () {
     if (Math.abs(ay) < DEAD) ay = 0;
     if (b(14)) ax = -1; if (b(15)) ax = 1; // D-pad
     if (b(12)) ay = -1; if (b(13)) ay = 1;
+    // A controller in another mode (not "standard", e.g. a D-input / Android mode) often reports the D-pad as ONE
+    // "hat" axis (axis 9): -1 = up, then clockwise in steps of 2/7; about 1.29 = not pressed.
+    if (gp.mapping !== 'standard' && gp.axes.length > 9) {
+      var hv = gp.axes[9];
+      if (hv >= -1.05 && hv <= 1.05) {
+        var k = Math.round((hv + 1) * 3.5) % 8, HX = [0, 1, 1, 1, 0, -1, -1, -1], HY = [-1, -1, 0, 1, 1, 1, 0, -1];
+        if (HX[k]) ax = HX[k]; if (HY[k]) ay = HY[k];
+      }
+    }
     s.x = ax; s.y = ay;
-    s.a = b(0) || b(1);          // bottom or right face button
-    s.h = b(2) || b(3);          // left or top face button (X / Y): hint
-    s.start = b(9);              // Start / Options / +
+    // The booth controller (NS21, Xbox layout, 9 Dec): A bottom (0), B right (1), X left (2), Y top (3).
+    s.a = b(0) || b(1);          // A or B: either big button confirms
+    s.h = b(3);                  // Y: ❓ 玩法 (X does nothing: a stray X must not pause the game)
+    s.start = b(9);              // START: pause (❓) in a game, OK in the menus — no longer quits a game
+    s.sel = b(8) || b(16);       // HOME (the big red button — user, 10 Dec) or SELECT: back to the menu, one press
     s.l = ax < -DIR; s.r = ax > DIR; s.u = ay < -DIR; s.d = ay > DIR;
     return s;
   }
@@ -86,6 +97,7 @@ SJ.Input = (function () {
       aPressed: c.a && !p.a,
       hintPressed: c.h && !p.h,
       startPressed: c.start && !p.start,
+      selPressed: c.sel && !p.sel, selHeld: c.sel,
       left: c.l && !p.l, right: c.r && !p.r, up: c.u && !p.u, down: c.d && !p.d
     };
   }

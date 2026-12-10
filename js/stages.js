@@ -59,18 +59,21 @@ SJ.Repeat.prototype.step = function (negPressed, posPressed, axis, dt) {
   return out;
 };
 
-// A bag of questions for one round: no question twice in the round; the questions of the round before come last
-// (so 再玩一次 shows new ones first). next(level, ok) prefers this level, then the next level, then any.
-var bagLast = {};
+// A bag of questions for one round: no question twice in the round. Across rounds (while the page is open) the
+// questions shown the FEWEST times come first, so every question of a level is used before any comes back
+// (user, 10 Dec: 改錯 「問來問去好像也只是那幾條」 — before, only the last round was avoided).
+// next(level, ok) prefers this level, then the next level, then any.
+var bagSeen = {};                                     // key -> how many times each question (by index) was shown
 SJ.Bag = function (key, bank, r) {
-  this.bank = bank; this.r = r; this.shown = []; this.avoid = (bagLast[key] || []).slice(); bagLast[key] = this.shown;
+  this.bank = bank; this.r = r; this.shown = []; this.seen = bagSeen[key] || (bagSeen[key] = []);
 };
+SJ.Bag.reset = function () { bagSeen = {}; };        // tests only: forget what was shown
 SJ.Bag.prototype.next = function (lv, ok) {
   var self = this, all = this.bank;
   function fresh(q) { return self.shown.indexOf(q) < 0 && (!ok || ok(q)); }
+  function seen(q) { return self.seen[all.indexOf(q)] || 0; }
   if (!all.some(fresh)) this.shown.length = 0;                       // all used: start again
   var tiers = [
-    function (q) { return fresh(q) && q.lv === lv && self.avoid.indexOf(q) < 0; },
     function (q) { return fresh(q) && q.lv === lv; },
     function (q) { return fresh(q) && Math.abs(q.lv - lv) === 1; },
     fresh,
@@ -78,8 +81,10 @@ SJ.Bag.prototype.next = function (lv, ok) {
   ], list = [];
   for (var k = 0; k < tiers.length && !list.length; k++) list = all.filter(tiers[k]);
   if (!list.length) list = all;
+  var least = Math.min.apply(null, list.map(seen));                   // the least-used questions of that tier
+  list = list.filter(function (q) { return seen(q) === least; });
   var q = list[Math.floor(this.r() * list.length)];
-  this.shown.push(q);
+  this.shown.push(q); this.seen[all.indexOf(q)] = seen(q) + 1;
   return q;
 };
 // The time-based level used by the newer stages: 0–12 s level 1, 12–27 s level 2, then level 3.
@@ -510,7 +515,8 @@ SJ.makeLight = function (seed, n, lang, duration) {
           p.live[best] = null; p.live[best] = newTarget(p, o.kind);
         } else {
           SJ.oops(p, 6);
-          p.pop.add(SJ.t(lang, 'miss'), MX + b.rdx * 160, MY + b.rdy * 160, '#ffc94a', 34);   // no points lost
+          p.pop.add(SJ.t(lang, 'miss'), MX + b.rdx * 160, MY + b.rdy * 160, '#ffc94a', 34);
+          SJ.penalty(p, MX + b.rdx * 160, MY + b.rdy * 160 + 50);                             // −5 (user, 10 Dec)
         }
       }
     });

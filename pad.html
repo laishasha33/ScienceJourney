@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手掣測試 · Brain Rush</title>
+<link rel="icon" href="data:,">
+<!-- Controller check for the booth (9 Dec, NS21 wireless controller, Xbox layout). Not linked from the game:
+     open /pad.html, press every button, check that each one lights up in the right place. -->
+<style>
+  :root { --bg: #060a17; --panel: #0e1630; --text: #e8f1ff; --dim: #8391b8; --cyan: #3be8ff; --lime: #a6ff4d; --amber: #ffc94a; --red: #ff5d73; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.5 -apple-system, "PingFang HK", "Microsoft JhengHei", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin: 0 0 4px; font-size: 30px; color: var(--cyan); }
+  .status { margin: 12px 0 16px; padding: 14px 18px; border-radius: 14px; background: var(--panel); border: 2px solid var(--dim); font-size: 20px; }
+  .status.ok { border-color: var(--lime); } .status.warn { border-color: var(--amber); } .status.bad { border-color: var(--red); }
+  .status small { display: block; color: var(--dim); font-size: 15px; word-break: break-all; }
+  svg { width: 100%; height: auto; display: block; }
+  .body { fill: #1b2547; stroke: #56607e; stroke-width: 3; }
+  .k { fill: #2a355e; stroke: #56607e; stroke-width: 2; transition: fill .05s; }
+  .k.on { fill: var(--lime); stroke: #fff; }
+  .lab { fill: var(--text); font-size: 20px; font-weight: 800; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .small { font-size: 13px; fill: var(--dim); font-weight: 700; }
+  .now { min-height: 64px; margin: 14px 0; padding: 14px 18px; border-radius: 14px; background: var(--panel); font-size: 24px; font-weight: 800; color: var(--amber); text-align: center; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  td { padding: 10px 12px; border-bottom: 1px solid #1f2a4d; vertical-align: top; }
+  td:first-child { white-space: nowrap; font-weight: 800; color: var(--cyan); width: 1%; }
+  tr.lit td { background: rgba(166,255,77,0.12); }
+  .log { margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: #0b1226; border: 2px dashed var(--cyan); font: 17px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; }
+  .log b { color: var(--amber); }
+  .raw { margin-top: 18px; color: var(--dim); font-size: 14px; font-family: ui-monospace, Menlo, monospace; word-break: break-all; }
+  a { color: var(--cyan); }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎮 手掣測試</h1>
+  <div>逐個按鈕按一次，看看下面亮起的位置是否和手掣一樣。</div>
+  <div id="status" class="status bad">未偵測到手掣：請連接手掣，然後按任何一個按鈕。</div>
+  <!-- 10 Dec: a log of every button / axis change, to find out how a controller in another mode numbers its buttons -->
+  <div id="log" class="log">按鍵記錄：插好手掣，先不要碰 3 秒；然後慢慢順序按 A、B、X、Y、START、SELECT、↑、↓、←、→，再拍照。</div>
+
+  <svg viewBox="0 0 640 400" aria-label="手掣">
+    <path class="body" d="M150 90 Q320 60 490 90 Q575 105 600 210 Q625 330 560 370 Q510 395 470 330 Q445 290 400 290 L240 290 Q195 290 170 330 Q130 395 80 370 Q15 330 40 210 Q65 105 150 90 Z"/>
+    <!-- shoulder buttons -->
+    <rect id="b6" class="k" x="110" y="22" width="90" height="26" rx="10"/><text class="lab small" x="155" y="35">LT</text>
+    <rect id="b4" class="k" x="120" y="54" width="90" height="22" rx="10"/><text class="lab small" x="165" y="65">LB</text>
+    <rect id="b7" class="k" x="440" y="22" width="90" height="26" rx="10"/><text class="lab small" x="485" y="35">RT</text>
+    <rect id="b5" class="k" x="430" y="54" width="90" height="22" rx="10"/><text class="lab small" x="475" y="65">RB</text>
+    <!-- left stick -->
+    <circle id="b10" class="k" cx="160" cy="165" r="38"/><circle id="lsDot" cx="160" cy="165" r="14" fill="#8391b8"/>
+    <!-- D-pad -->
+    <rect id="b12" class="k" x="208" y="205" width="34" height="38" rx="6"/>
+    <rect id="b13" class="k" x="208" y="275" width="34" height="38" rx="6"/>
+    <rect id="b14" class="k" x="170" y="243" width="38" height="32" rx="6"/>
+    <rect id="b15" class="k" x="242" y="243" width="38" height="32" rx="6"/>
+    <text class="lab small" x="225" y="259">+</text>
+    <!-- SELECT / HOME / START -->
+    <circle id="b8" class="k" cx="268" cy="140" r="16"/><text class="lab small" x="268" y="170">SELECT</text>
+    <circle id="b16" class="k" cx="320" cy="185" r="18"/><text class="lab small" x="320" y="215">HOME</text>
+    <circle id="b9" class="k" cx="372" cy="140" r="16"/><text class="lab small" x="372" y="170">START</text>
+    <!-- right stick -->
+    <circle id="b11" class="k" cx="410" cy="255" r="36"/><circle id="rsDot" cx="410" cy="255" r="13" fill="#8391b8"/>
+    <!-- face buttons (Xbox layout, like the NS21: Y top, X left, B right, A bottom) -->
+    <circle id="b3" class="k" cx="490" cy="125" r="24"/><text class="lab" x="490" y="125" fill="#ff5d73">Y</text>
+    <circle id="b2" class="k" cx="445" cy="168" r="24"/><text class="lab" x="445" y="168">X</text>
+    <circle id="b1" class="k" cx="535" cy="168" r="24"/><text class="lab" x="535" y="168">B</text>
+    <circle id="b0" class="k" cx="490" cy="211" r="24"/><text class="lab" x="490" y="211">A</text>
+  </svg>
+
+  <div id="now" class="now">按一個按鈕……</div>
+
+  <table id="uses">
+    <tr data-b="12,13,14,15,axes"><td>方向鍵／左搖桿</td><td>移動、選擇（選單：選遊戲；遊戲中：左右上下）</td></tr>
+    <tr data-b="0,1"><td>A 或 B</td><td>確定、放下、發射、推冰壺；<b>按住</b> = 加速（方程衝刺）。在 ★ 上按住 A 2 秒 = 顯示／隱藏老師的遊戲</td></tr>
+    <tr data-b="3"><td>Y</td><td>❓ 玩法（遊戲暫停，再按 Y 或 A 繼續）</td></tr>
+    <tr data-b="9"><td>START</td><td>遊戲中 = 暫停（打開 ❓ 玩法）；選單和結果頁 = 確定</td></tr>
+    <tr data-b="8,16"><td>HOME 或 SELECT</td><td>返回主頁（遊戲中也是按一下就退出，分數不會保留）</td></tr>
+    <tr data-b="2,4,5,6,7,10,11"><td>X、LB、RB、LT、RT、右搖桿</td><td>遊戲不用（按了也沒有反應）</td></tr>
+    <tr><td>TURBO、MACRO</td><td><b>不要開</b>：開了 TURBO，「按住 A」會變成連續快按，方程衝刺會失靈</td></tr>
+  </table>
+
+  <div class="raw" id="raw"></div>
+  <p><a href="./">← 返回遊戲</a></p>
+</main>
+<script>
+(function () {
+  var NAMES = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 6: 'LT', 7: 'RT', 8: 'SELECT', 9: 'START',
+    10: '左搖桿（按下）', 11: '右搖桿（按下）', 12: '方向鍵 ↑', 13: '方向鍵 ↓', 14: '方向鍵 ←', 15: '方向鍵 →', 16: 'HOME' };
+  var USE = { 0: '確定／放下／發射', 1: '確定（和 A 一樣）', 2: '沒有用途', 3: '❓ 玩法', 4: '沒有用途', 5: '沒有用途',
+    6: '沒有用途', 7: '沒有用途', 8: '返回主頁（按一下）', 9: '遊戲中暫停；選單中確定', 10: '沒有用途', 11: '沒有用途',
+    12: '向上', 13: '向下', 14: '向左', 15: '向右', 16: '返回主頁（按一下）' };
+  var status = document.getElementById('status'), now = document.getElementById('now'), raw = document.getElementById('raw');
+  var rows = Array.prototype.slice.call(document.querySelectorAll('#uses tr[data-b]'));
+  var last = '';
+  function first() {
+    var list = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].connected) return list[i];
+    return null;
+  }
+  function loop() {
+    var gp = first();
+    if (!gp) {
+      status.className = 'status bad';
+      status.innerHTML = '未偵測到手掣：請連接手掣，然後按任何一個按鈕。<small>瀏覽器要按過一次按鈕才會「看見」手掣。</small>';
+    } else if (gp.mapping === 'standard') {
+      status.className = 'status ok';
+      status.innerHTML = '✅ 已連接，按鈕位置標準，可以玩。<small>' + gp.id + '</small>';
+    } else {
+      status.className = 'status warn';
+      status.innerHTML = '⚠️ 已連接，但不是標準模式：按鈕位置可能不對。請看說明書，把手掣轉到「PC／X-input」模式（或 iOS 模式），再測試一次。<small>' + gp.id + '</small>';
+    }
+    var on = {}, pressed = [];
+    if (gp) {
+      for (var i = 0; i < gp.buttons.length; i++) if (gp.buttons[i] && gp.buttons[i].pressed) { on[i] = true; pressed.push(i); }
+      var ax = gp.axes, moved = Math.abs(ax[0] || 0) > 0.5 || Math.abs(ax[1] || 0) > 0.5;
+      document.getElementById('lsDot').setAttribute('cx', 160 + 22 * (ax[0] || 0));
+      document.getElementById('lsDot').setAttribute('cy', 165 + 22 * (ax[1] || 0));
+      document.getElementById('rsDot').setAttribute('cx', 410 + 20 * (ax[2] || 0));
+      document.getElementById('rsDot').setAttribute('cy', 255 + 20 * (ax[3] || 0));
+      if (pressed.length) {
+        var k = pressed[pressed.length - 1], name = gp.mapping === 'standard' ? (NAMES[k] || '按鈕 ' + k) : '按鈕 ' + k;
+        last = name + '：' + (gp.mapping === 'standard' ? (USE[k] || '沒有用途') : '（非標準模式，用途未知）');
+      } else if (moved) last = '左搖桿：移動';
+      now.textContent = last || '按一個按鈕……';
+      raw.textContent = 'mapping=' + (gp.mapping || '(空白)') + '  按下：' + (pressed.join(', ') || '—') +
+        '  搖桿：' + Array.prototype.map.call(ax, function (v) { return v.toFixed(2); }).join(' ');
+      rows.forEach(function (tr) {
+        var bs = tr.getAttribute('data-b').split(','), lit = bs.some(function (b) { return b === 'axes' ? moved : on[+b]; });
+        tr.className = lit ? 'lit' : '';
+      });
+    }
+    for (var j = 0; j <= 16; j++) { var el = document.getElementById('b' + j); if (el) el.setAttribute('class', on[j] ? 'k on' : 'k'); }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ── the log: what changes when each button is pressed (buttons of any number, every axis) ──
+  var logEl = document.getElementById('log'), T0 = performance.now(), events = [], padId = null;
+  var prevB = [], flips = [], restAx = [], movedAx = [], heldAtStart = null, noisy = {};
+  function addEvent(text) { events.unshift(((performance.now() - T0) / 1000).toFixed(1) + 's  ' + text); events.length = Math.min(events.length, 16); }
+  function logLoop() {
+    var list = navigator.getGamepads ? navigator.getGamepads() : [], pads = [];
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].connected) pads.push(list[i]);
+    var gp = pads[0], now = performance.now();
+    if (gp) {
+      if (gp.id !== padId) { padId = gp.id; prevB = []; flips = []; restAx = []; movedAx = []; heldAtStart = null; noisy = {}; events = []; addEvent('手掣接上'); }
+      var down = [];
+      for (var b = 0; b < gp.buttons.length; b++) {
+        var on = !!(gp.buttons[b] && gp.buttons[b].pressed);
+        if (on) down.push(b);
+        if (prevB[b] !== undefined && on !== prevB[b]) {
+          flips[b] = (flips[b] || []).filter(function (t) { return now - t < 1000; }); flips[b].push(now);
+          if (flips[b].length >= 6) noisy[b] = flips[b].length;
+          else if (on && !noisy[b]) addEvent('按鈕 ' + b);
+        }
+        prevB[b] = on;
+      }
+      if (heldAtStart === null) heldAtStart = down.slice();
+      for (var a = 0; a < gp.axes.length; a++) {
+        var v = gp.axes[a];
+        if (restAx[a] === undefined) restAx[a] = v;
+        var moved = Math.abs(v - restAx[a]) > 0.5;
+        if (moved && !movedAx[a]) addEvent('軸 ' + a + '：' + restAx[a].toFixed(2) + ' → ' + v.toFixed(2));
+        movedAx[a] = moved;
+      }
+      var flick = Object.keys(noisy).map(function (k) { return k + '（每秒 ' + noisy[k] + ' 次）'; });
+      logEl.innerHTML = '<b>手掣數目：' + pads.length + '　mapping=' + (gp.mapping || '(空白)') + '　按鈕 ' + gp.buttons.length + ' 個、軸 ' + gp.axes.length + ' 條</b>\n' +
+        'id：' + String(gp.id).replace(/[<>&]/g, '') + '\n' +
+        '一接上已按住：' + (heldAtStart.join(', ') || '—') + '　現在按住：' + (down.join(', ') || '—') + '\n' +
+        '不停閃動：' + (flick.join('、') || '—') + '\n' +
+        '靜止時的軸：' + restAx.map(function (x) { return x.toFixed(2); }).join(' ') + '\n' +
+        '<b>── 記錄（最新在上）──</b>\n' + events.join('\n');
+    }
+    requestAnimationFrame(logLoop);
+  }
+  requestAnimationFrame(logLoop);
+})();
+</script>
+</body>
+</html>

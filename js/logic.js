@@ -82,6 +82,19 @@ var SJ = (typeof SJ !== 'undefined') ? SJ : {};
     SJ.sfx('bad');
     if (SJ.FX) SJ.FX.shake(shake || 9);
   };
+  // A wrong answer costs points, never below 0. Shows a red "−5" at (x, y). User, 10 Dec: first only in 詞彙打地鼠 and
+  // 大過定細過; later the same day in EVERY game where you pick an answer (11 games). Not in 冰壺, 水的三態, 翻翻樂, 合24
+  // (no wrong answer there: a short push, a gate hit, a card not remembered).
+  SJ.WRONG_COST = 5;
+  // 🍬 a small prize at the booth for rank A or S (user, 10 Dec; each game's A line is set so random pressing
+  // cannot reach it — see the bot tests)
+  SJ.prize = function (rank) { return rank === 'A' || rank === 'S'; };
+  SJ.penalty = function (p, x, y) {
+    var lost = Math.min(SJ.WRONG_COST, p.score);
+    p.score -= lost;
+    if (lost && p.pop && x !== undefined) p.pop.add('\u2212' + lost, x, y, '#ff5468', 40);
+    return lost;
+  };
 
   // Star rating (1-3) from a stage score; th = [score for 2 stars, score for 3 stars].
   SJ.stars = function (score, th) {

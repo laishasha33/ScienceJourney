@@ -1,8 +1,8 @@
 // 酸鹼中和 — Unit 9: universal indicator, pH scale, neutralization.
 // WIDE (9 Dec): the lab is centred in a play area as wide as the screen (SJ.stageVW); bigger flask and colour chart,
 // no instruction line (the intro has it), ◀ ▶ cues on the burettes, bubbles in the flask.
-// TARGET pH (10 Dec, more thinking + randomness): level 1 is always pH 7 (green); from level 2 some flasks need another
-// pH (e.g. pH 4 orange, pH 10 blue) — read the colour chart (the target is marked) and decide: acid or alkali?
+// TARGET: always pH 7 (green). (A 10 Dec try gave later flasks other targets such as pH 4; in a NEUTRALISATION game
+// "pH 6 → add acid" looked wrong to the science teacher, so it went back to pH 7. The 🎯 and the chart mark pH 7.)
 // A flask holds an acid (or an alkali) with universal indicator. → drips sodium hydroxide (alkali), ← drips
 // hydrochloric acid. Tap = one drop, hold = a stream. A = test the pH. The pH number is hidden until you test:
 // judge by the colour (green = pH 7, neutral). Near pH 7 the colour changes very fast, like a real titration.
@@ -34,7 +34,7 @@
     var st = { elapsed: 0, duration: duration || 45, players: P, vw: VWS };
     st.done = function () { return false; };
     st.level = function (i) { var f = P[i || 0].flasks; return f < 3 ? 1 : (f < 6 ? 2 : 3); };
-    var TARGETS = [[7], [7, 7, 4, 5, 9, 10], [7, 3, 4, 5, 6, 8, 9, 10, 11]];
+    var TARGETS = [[7], [7], [7]];                                  // neutralise: always pH 7
     function xOf(ph) { var u = Math.max(-0.97, Math.min(0.97, (ph - 7) / 6.5)); return W * 0.5 * Math.log((1 + u) / (1 - u)); }   // pH → x
     SJ.phX = xOf;
     // a new flask: a target pH, and a start that is clearly on one side of it (acid side or alkali side)
@@ -99,7 +99,7 @@
             p.flasks++;
             newFlask(p, st.level(i));
           } else {
-            SJ.oops(p); p.freeze = FREEZE;
+            SJ.oops(p); SJ.penalty(p, CX, 430); p.freeze = FREEZE;            // −5
             var key = p.target === 7 ? (ph < 7 ? 'stillAcid' : 'tooAlkali') : (ph < p.target ? 'needAlkali' : 'needAcid');
             p.reveal = { text: txt + '：' + SJ.t(lang, key), t: FREEZE + 0.6 };
           }

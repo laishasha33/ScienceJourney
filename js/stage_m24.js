@@ -3,7 +3,7 @@
 // Controller: ←→ choose, ↑↓ switch between the cards and the buttons, A = OK.
 //   A on a card → it lifts up → A on + − × ÷ → A on a second card: the two cards become ONE card with the result
 //   (fractions and negative numbers are allowed). One card left and it is 24 → solved.
-//   💡 (or Y / H) = hint: the next step lights up green and the cursor jumps to its first card (user, 9 Dec:
+//   💡 (the on-screen button; Y / H opens ❓ 玩法 in every game since 9 Dec) = hint: the next step lights up green and the cursor jumps to its first card (user, 9 Dec:
 //   「合24有點難玩了，能否添加hints」 — the only game with a hint). A hand solved with a hint gives 20 (no speed bonus).
 //   ↺ = start this hand again · ⏭ = new hand (the answer is shown, no points, no points lost).
 // Round: 3 minutes (user, 9 Dec). Right: 30 + speed bonus (up to +20, shrinks over 30 s) + 20 for a GOLD hand (only solvable with fractions) +
@@ -213,7 +213,6 @@
           else p.bi = Math.max(0, Math.min(BTN.length - 1, p.bi + dir));
           SJ.sfx('move');
         }
-        if (inp.hintPressed) giveHint(p);                        // Y on a controller, H on a keyboard
         if (inp.aPressed) press(p, i);
       });
     };

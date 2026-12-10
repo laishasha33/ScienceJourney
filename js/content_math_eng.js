@@ -273,7 +273,32 @@ var SJ = (typeof SJ !== 'undefined') ? SJ : {};
     { lv: 3, s: 'The teacher who name is Ms Lee is kind.', w: 'who', f: 'whose', o: ['which', 'whom'] },
     { lv: 3, s: 'Smoking is not allow in the MTR.', w: 'allow', f: 'allowed', o: ['allowing', 'allows'] },
     { lv: 3, s: 'The man whom helped me is a nurse.', w: 'whom', f: 'who', o: ['whose', 'which'] },
-    { lv: 3, s: 'Thank you for help me.', w: 'help', f: 'helping', o: ['helped', 'helps'] }
+    { lv: 3, s: 'Thank you for help me.', w: 'help', f: 'helping', o: ['helped', 'helps'] },
+    // 10 Dec (user: 「介詞也可以多一些」): +23 prepositions — place and transport (S1), verb + preposition and
+    // by / until (S2), adjective + preposition (S3). Each has one clear answer; the 2 other choices are never right.
+    { lv: 1, s: 'The cat is sleeping in the floor.', w: 'in', f: 'on', o: ['at', 'to'] },
+    { lv: 1, s: 'My father goes to work at bus.', w: 'at', f: 'by', o: ['in', 'with'] },
+    { lv: 1, s: 'Please look on the board.', w: 'on', f: 'at', o: ['in', 'by'] },
+    { lv: 1, s: 'The picture is in the wall.', w: 'in', f: 'on', o: ['at', 'to'] },
+    { lv: 1, s: 'He lives on Hong Kong.', w: 'on', f: 'in', o: ['at', 'to'] },
+    { lv: 1, s: 'The ball is at the box.', w: 'at', f: 'in', o: ['to', 'of'] },
+    { lv: 2, s: 'Please listen at the teacher.', w: 'at', f: 'to', o: ['on', 'with'] },
+    { lv: 2, s: 'We are waiting to the bus.', w: 'to', f: 'for', o: ['of', 'with'] },
+    { lv: 2, s: 'This book belongs for Mary.', w: 'for', f: 'to', o: ['at', 'on'] },
+    { lv: 2, s: 'I agree to you.', w: 'to', f: 'with', o: ['at', 'on'] },
+    { lv: 2, s: 'She arrived at Japan last night.', w: 'at', f: 'in', o: ['to', 'on'] },
+    { lv: 2, s: 'It depends of the weather.', w: 'of', f: 'on', o: ['at', 'with'] },
+    { lv: 2, s: 'I will finish it until Friday.', w: 'until', f: 'by', o: ['in', 'at'] },
+    { lv: 2, s: 'He is different with his brother.', w: 'with', f: 'from', o: ['of', 'at'] },
+    { lv: 3, s: 'He is married with a doctor.', w: 'with', f: 'to', o: ['of', 'at'] },
+    { lv: 3, s: 'She is keen in dancing.', w: 'in', f: 'on', o: ['at', 'of'] },
+    { lv: 3, s: 'He apologised to being late.', w: 'to', f: 'for', o: ['of', 'at'] },
+    { lv: 3, s: 'This bag is similar with mine.', w: 'with', f: 'to', o: ['of', 'at'] },
+    { lv: 3, s: 'We are responsible of the class pet.', w: 'of', f: 'for', o: ['at', 'with'] },
+    { lv: 3, s: 'She succeeded on passing the test.', w: 'on', f: 'in', o: ['at', 'of'] },
+    { lv: 3, s: 'I am not familiar to this song.', w: 'to', f: 'with', o: ['at', 'of'] },
+    { lv: 3, s: 'The box is full with toys.', w: 'with', f: 'of', o: ['at', 'by'] },
+    { lv: 3, s: 'He is capable to doing it.', w: 'to', f: 'of', o: ['at', 'for'] }
   ];
 
   // ───────── 詞彙打地鼠 eWhack (9 Dec, replaces the snake): topic vocabulary ─────────

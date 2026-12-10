@@ -1,11 +1,12 @@
 // 大過定細過 mHiLo — Higher or Lower with numbers (9 Dec; the user asked how it plays, built while the user slept so
 // the maths tab has a controller game next to 合24). Topics: negative numbers, fractions, decimals, percentages,
 // indices, square roots, π — comparing numbers written in different ways.
-// BOTH cards are face up (user, 10 Dec: a face-down card made it pure luck). Pick the sign between them, by its
-// shape: ◀ = "<", ▶ = ">", A = "=" (the same value, e.g. 1/2 and 50%). Each pair has a time limit (5 s → 4 s); the
+// BOTH cards are face up (user, 10 Dec: a face-down card made it pure luck). Press the side of the BIGGER card
+// (user, 10 Dec: left button = ">", right button = "<"): ◀ = ">" (left bigger), ▶ = "<" (right bigger),
+// A = "=" (the same value, e.g. 1/2 and 50%). Each pair has a time limit (5 s → 4 s); the
 // right card then slides to the left and a new card comes in. Right: 10 + quick bonus (up to +5, within 3 s) +
-// combo / FEVER — a long streak is the point of the game. Wrong or too slow: no points lost, the right comparison
-// is shown in green for 1.2 s (e.g. 2³ = 8 > √50 ≈ 7.07).
+// combo / FEVER — a long streak is the point of the game. Wrong: −5 (never below 0; user, 10 Dec: pressing at random
+// scored too much). Too slow: no points lost. Either way the right comparison is shown in green for 1.2 s (e.g. 2³ = 8 > √50 ≈ 7.07).
 // Levels (by time): 1 = whole numbers, simple fractions and decimals · 2 = + percentages, indices, square roots ·
 // 3 = + close calls (π, 22/7, 1/3 vs 0.33, 2⁻¹, (−2)² vs −2²). About 1 card in 6 has the same value.
 // WIDE: the cards are centred in a play area as wide as the screen allows (SJ.stageVW).
@@ -56,6 +57,12 @@
         if (eq.length) return eq[Math.floor(r() * eq.length)];
       }
       var lv = st.level(), list = pool.filter(function (c) { return !cur || (!same(c[1], cur[1]) && c[0] !== cur[0]); });
+      // bigger or smaller: 50 / 50 (10 Dec: a big card was usually followed by a smaller one, so pressing ◀ ▶ in turn
+      // scored an A without thinking)
+      if (cur) {
+        var up = r() < 0.5, side = list.filter(function (c) { return up ? c[1] > cur[1] : c[1] < cur[1]; });
+        if (side.length) list = side;
+      }
       if (cur && lv >= 2 && r() < (lv === 3 ? 0.6 : 0.35)) {      // a close call: within 30 %
         var near = list.filter(function (c) { return Math.abs(c[1] - cur[1]) <= Math.max(0.35, Math.abs(cur[1]) * 0.3); });
         if (near.length) list = near;
@@ -79,6 +86,7 @@
         p.result = 'ok'; p.wait = FLIP + SHOW_OK; p.right++;
       } else {
         SJ.oops(p);
+        if (g !== 'late') SJ.penalty(p, CX + 150 * K, 300);         // a wrong sign costs 5; too slow costs nothing
         var rel = ans === 0 ? '=' : (ans > 0 ? '<' : '>');
         p.why = { text: show(p.cur) + '   ' + rel + '   ' + show(p.next), t: FLIP + SHOW_BAD };
         p.result = 'bad'; p.wait = FLIP + SHOW_BAD;
@@ -99,8 +107,8 @@
           return;
         }
         p.qT += dt;
-        // the key looks like the sign: ◀ "<" (the right card is bigger), ▶ ">" (smaller), A "=" (the same)
-        if (inp.left) guess(p, 1, i); else if (inp.right) guess(p, -1, i); else if (inp.aPressed) guess(p, 0, i);
+        // press the side of the bigger card: ◀ ">" (the left card is bigger), ▶ "<" (the right card), A "=" (the same)
+        if (inp.left) guess(p, -1, i); else if (inp.right) guess(p, 1, i); else if (inp.aPressed) guess(p, 0, i);
         else if (p.qT > st.limit()) guess(p, 'late', i);           // too slow: counts as a miss (no points lost)
       });
     };
@@ -153,8 +161,8 @@
         ctx.fillStyle = 'rgba(255,255,255,0.08)'; SJ.UI.roundRect(ctx, CX - qw / 2, 628, qw, 14, 7); ctx.fill();
         ctx.fillStyle = p.qT < QUICK_T ? '#ffc94a' : '#ff7a59'; SJ.UI.roundRect(ctx, CX - qw / 2, 628, qw * left, 14, 7); ctx.fill();
       }
-      // the 3 choices, placed like the buttons: ◀ "<"   A "="   ▶ ">"
-      var bw = 170 * Math.min(K, 1.2), gap = 34, by = 718, keys = [['◀', '<', 1], [SJ.btn('{A}'), '=', 0], ['▶', '>', -1]];
+      // the 3 choices, placed like the buttons: ◀ ">"   A "="   ▶ "<"
+      var bw = 170 * Math.min(K, 1.2), gap = 34, by = 718, keys = [['◀', '>', -1], [SJ.btn('{A}'), '=', 0], ['▶', '<', 1]];
       keys.forEach(function (k, j) {
         var x = CX + (j - 1) * (bw + gap), on = p.result && p.lastGuess === k[2];
         ctx.fillStyle = on ? (p.result === 'ok' ? 'rgba(60,120,40,0.95)' : 'rgba(120,30,45,0.95)') : 'rgba(14,22,46,0.95)';

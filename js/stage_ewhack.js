@@ -3,12 +3,13 @@
 // A TOPIC sits in the middle (picture + English word, e.g. 🍳 KITCHEN). 4 holes around it, one for each D-pad
 // direction: ↑ top · → right · ↓ bottom · ← left. Moles pop up holding words; whack (press that direction) the
 // words that belong to the topic, let the others go. The topic changes every 15 s (3 topics in a 45 s round).
-// Right: 10 + quick bonus (up to +5) + combo / FEVER. Wrong: no points lost, a 0.6 s daze, and the mole shows the
-// picture of the topic its word belongs to (e.g. pillow → 🛏️). Whacking an empty hole costs nothing.
+// Right: 10 + quick bonus (up to +5) + combo / FEVER. Wrong: −5 (never below 0; user, 10 Dec: pressing at random
+// scored too much), a 0.6 s daze, and the mole shows the picture of the topic its word belongs to (e.g. pillow → 🛏️).
+// Whacking an empty hole costs nothing.
 // Levels (by time): more moles at once, they stay up for less time, harder topics.
 // WIDE: the play area is as wide as the screen allows (SJ.stageVW, 800–1600, set by main.js).
 (function (SJ) {
-  var TOPIC_T = 15, CHANGE_T = 1.2, DAZE = 0.6;
+  var CHANGE_T = 1.2, DAZE = 0.6;
   var UP_T = [2.5, 2.1, 1.7], SPAWN = [0.85, 0.7, 0.55], MAXUP = [2, 2, 3], RIGHT_SHARE = 0.55;
   var lastTopics = [];                                           // the round before: its topics come last
 
@@ -25,7 +26,9 @@
     var HOLES = [[CX, 330], [CX + DX, 560], [CX, 820], [CX - DX, 560]], ARROW = ['▲', '▶', '▼', '◀'];
     var st = { elapsed: 0, duration: duration || 45, players: P, vw: VWS };
     st.done = function () { return false; };
-    st.level = function () { return st.elapsed < 15 ? 1 : (st.elapsed < 30 ? 2 : 3); };   // one level per topic
+    // 3 topics per round, one level each (10 Dec: a third of the round, 15 s at 45 s, about 17 s at 50 s)
+    var TOPIC_T = st.duration / 3;
+    st.level = function () { return st.elapsed < TOPIC_T ? 1 : (st.elapsed < 2 * TOPIC_T ? 2 : 3); };
     st.holes = HOLES;
     var usedTopics = [], avoid = lastTopics.slice();
     lastTopics = usedTopics;
@@ -67,7 +70,7 @@
         SJ.award(p, 10 + quick, { x: x, y: y, color: '#a3ff4f', perfect: quick >= 4, label: quick ? '⚡' : '', size: 40 });
         m.hit = 'ok'; m.hitT = 0; p.hits++;
       } else {
-        SJ.oops(p, 6);
+        SJ.oops(p, 6); SJ.penalty(p, x, y);
         m.hit = 'bad'; m.hitT = 0; m.realTopic = SJ.whackTopicOf(m.word);
         p.daze = DAZE;
       }

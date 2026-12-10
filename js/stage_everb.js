@@ -51,7 +51,7 @@
         SJ.award(p, 10 + b.bonus, { x: x, y: BOX_Y - 60, color: '#ff4fd8', perfect: b.bonus >= 7, label: b.bonus ? '⚡' : '', size: 36 });
         p.boxFx = { lane: b.lane, ok: true, t: 0.5 }; p.filled = { q: b.q, t: NEXT_GAP }; p.gapT = NEXT_GAP;
       } else {
-        SJ.oops(p);
+        SJ.oops(p); SJ.penalty(p, x, BOX_Y - 60);                      // −5 (user, 10 Dec)
         p.freeze = FREEZE;
         p.reveal = { text: SJ.verbFull(b.q), t: FREEZE + 0.4 };
         p.boxFx = { lane: b.opts.indexOf(b.q.a), ok: false, wrong: b.lane, t: FREEZE + 0.4, opts: b.opts };
