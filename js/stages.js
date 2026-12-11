@@ -29,9 +29,16 @@ SJ.emoji = function (ctx, e, x, y, size) {
   ctx.fillText(e, x, y);
 };
 // Split text into lines that fit maxW (words for English, characters for Chinese).
+// "a b  c" → ["a ", "b ", " ", "c"]: cut after every space. (Not a split with a regex "look-behind": Safari before 16.4
+// cannot read one, and then this whole file fails to load and the menu stays black — 11 Dec, a laptop with an older Safari.)
+function splitAfterSpaces(str) {
+  var p = str.replace(/ /g, ' \u0000').split('\u0000');
+  if (p.length > 1 && p[p.length - 1] === '') p.pop();
+  return p;
+}
 SJ.wrap = function (ctx, str, maxW) {
   // Chinese: one character at a time, but keep English words / numbers (e.g. "Enter", "pH 7") in one piece
-  var parts = /[\u3400-\u9fff]/.test(str) ? (str.match(/[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]|[^\s\u3000-\u303f\u3400-\u9fff\uff00-\uffef]+\s*|\s+/g) || []) : str.split(/(?<= )/);
+  var parts = /[\u3400-\u9fff]/.test(str) ? (str.match(/[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]|[^\s\u3000-\u303f\u3400-\u9fff\uff00-\uffef]+\s*|\s+/g) || []) : splitAfterSpaces(str);
   var lines = [], line = '';
   parts.forEach(function (w) {
     if (ctx.measureText(line + w).width > maxW && line) { lines.push(line.trim()); line = w; } else line += w;

@@ -47,8 +47,8 @@ SJ.ALL_STAGES = [
   // here, played with the controller (pad: START pauses inside the kart instead of closing it). On the menu for everyone.
   { key: 'mKart', subject: 'math', url: 'kart/index.html', input: 'extPad', pad: true, color: '#ff7a59', approved: true },
   // The maths teacher's own web game (user, 9 Dec): keyboard + mouse, needs the internet, START also closes it.
-  // secret: hidden until the ★ (bottom-right of the menu) is pressed — the booth has only controllers (user, 9 Dec).
-  { key: 'mGun', subject: 'math', url: 'https://gun.mathehk.com/', input: 'extKbm', color: '#7bd88f', approved: true, secret: true },
+  // Off the menu since 11 Dec (user: it cannot be played with the booth controller); was behind the ★ (secret).
+  { key: 'mGun', subject: 'math', url: 'https://gun.mathehk.com/', input: 'extKbm', color: '#7bd88f', approved: false, secret: true },
   { key: 'eVerb', subject: 'eng', how: 'howVerb', keys: 'keysVerb', steps: 'stepsVerb', tag: 'tagVerb', hint: 'hintVerb', make: SJ.makeVerb,
     color: '#ff4fd8', time: 50, rank: [60, 280, 650], approved: true },
   // 詞彙打地鼠 (9 Dec): replaces 英文串字 (the snake — too fast, not fun; code kept, hidden below)

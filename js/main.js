@@ -70,7 +70,7 @@
     }
     if (S.screen !== 'menu') return;
     if (inside(hit.music)) { S.focus = -1; S.barIdx = 3; SJ.Music.toggle(); SJ.sfx('move'); return; }
-    if (inside(hit.star)) { toggleSecret(); return; }
+    if (hit.star && inside(hit.star)) { toggleSecret(); return; }
     var picked = -1;
     hit.langs.forEach(function (r, k) { if (inside(r)) picked = k; });
     if (picked >= 0) { S.langIdx = picked; S.barIdx = picked; S.focus = -1; SJ.sfx('move'); return; }
@@ -104,8 +104,8 @@
     var def = SJ.STAGES[k];
     if (!ext) {
       ext = document.createElement('div');
-      ext.style.cssText = 'position:fixed;inset:0;z-index:20;background:#000;display:none';
-      ext.innerHTML = '<iframe allow="fullscreen; autoplay; gamepad" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>' +
+      ext.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;background:#000;display:none';
+      ext.innerHTML = '<iframe allow="fullscreen; autoplay; gamepad" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0"></iframe>' +
         '<button style="position:absolute;top:26px;left:50%;transform:translateX(-50%);z-index:2;padding:8px 18px;border-radius:12px;' +
         'border:2px solid rgba(255,255,255,0.7);background:rgba(6,10,23,0.72);color:#fff;font:700 18px system-ui,sans-serif;cursor:pointer"></button>';
       document.body.appendChild(ext);
@@ -158,6 +158,7 @@
     SJ.sfx(S.newHigh ? 'record' : 'end');
   }
   // ★: show / hide the maths teacher's keyboard games (secret stages) without changing any stage numbers
+  function hasSecret() { return SJ.STAGES.some(function (d) { return d.secret; }); }
   function toggleSecret() {
     SJ.showSecret = !SJ.showSecret;
     S.subj = Math.max(0, Math.min(S.subj, SJ.subjects().length - 1));
@@ -233,7 +234,7 @@
           if (row > 0) S.focus -= c; else if (tabs) S.focus = -2; else { S.focus = -1; S.barIdx = S.langIdx; }
         }
         if (p.down && row < lastRow) S.focus = Math.min(n - 1, S.focus + c);
-        else if (p.down) S.focus = -3;                          // below the cards: the ★
+        else if (p.down && hasSecret()) S.focus = -3;           // below the cards: the ★ (only while there is a secret stage)
         if (p.aPressed) { startStage(list[S.focus]); return; }
       }
       if (before !== S.focus + ':' + S.langIdx + ':' + S.subj || p.left || p.right) SJ.sfx('move');
@@ -326,7 +327,9 @@
     ctx.globalAlpha = 1;
     SJ.text(ctx, T(tabs ? 'menuHelp' : 'menuHelp1') + '     🎮 ' + SJ.Input.padCount(), W / 2, H * 0.925, sz(20), C.dim, 'center', '500');
     if (!SJ.Sound.ready()) SJ.text(ctx, T('clickSound'), W / 2, H * 0.97, sz(18), 'rgba(255,201,74,0.8)', 'center', '500');
-    // ★ bottom-right: shows / hides the maths teacher's keyboard games (dim when off, gold when on)
+    // ★ bottom-right: shows / hides the maths teacher's keyboard games (dim when off, gold when on); gone when there are none
+    hit.star = null;
+    if (hasSecret()) {
     var sx = W - sz(56), sy = H - sz(52), sr = sz(26), sf = S.focus === -3;
     if (sf) { ctx.save(); ctx.strokeStyle = C.amber; ctx.lineWidth = 3; ctx.shadowColor = C.amber; ctx.shadowBlur = 16;
       ctx.beginPath(); ctx.arc(sx, sy, sr + sz(10), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
@@ -336,6 +339,7 @@
       } }
     SJ.text(ctx, '★', sx, sy + sz(2), sr * 1.6, SJ.showSecret ? C.amber : (sf ? C.text : 'rgba(255,255,255,0.22)'), 'center', '800');
     hit.star = [sx - sr - sz(12), sy - sr - sz(12), (sr + sz(12)) * 2, (sr + sz(12)) * 2];
+    }
     drawLangBar();
   }
 
